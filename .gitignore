@@ -10,3 +10,8 @@ docs/.obsidian/workspace*.json
 *.db
 *.sqlite
 *.sqlite3
+
+# Build nativo gerado pelo expo prebuild (ADR-039)
+frontend/android/
+frontend/ios/
+*.apk

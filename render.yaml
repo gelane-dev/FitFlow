@@ -1,0 +1,42 @@
+# Blueprint do Render para a API do FitFlow (ADR-039, docs/Deploy.md).
+# Banco: PostgreSQL do Neon (o Postgres grátis do Render expira em 30 dias).
+# O deploy sobe a API com o banco vazio: nenhum dado fictício é criado.
+# O admin inicial é criado uma vez, do seu PC, com app.scripts.criar_admin (docs/Deploy.md).
+services:
+  - type: web
+    name: fitflow-api
+    runtime: python
+    plan: free
+    region: virginia
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Migrações a cada subida (o plano grátis não tem preDeployCommand); depois a API.
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /docs
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: DATABASE_URL
+        sync: false # connection string do Neon (postgresql://...?sslmode=require)
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_TIMEZONE
+        value: America/Sao_Paulo
+      # O app não tem refresh token: 12 h evita login a cada 30 min no celular.
+      - key: JWT_EXPIRA_MINUTOS
+        value: "720"
+      # O APK usa Authorization: Bearer, então "*" basta. Se publicar o app web,
+      # troque pela origem exata (ex.: https://fitflow.exemplo.com) para o cookie funcionar.
+      - key: CORS_ORIGINS
+        value: "*"
+      # A API roda em HTTPS no Render: o cookie da sessão web só trafega com Secure.
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

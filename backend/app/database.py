@@ -5,7 +5,8 @@ from .core.config import obter_obrigatoria, SQL_ECHO
 
 DATABASE_URL = obter_obrigatoria("DATABASE_URL")
 
-engine = create_engine(DATABASE_URL, echo=SQL_ECHO)
+# pool_pre_ping: bancos gerenciados (ex.: Neon, ADR-039) encerram conexões ociosas
+engine = create_engine(DATABASE_URL, echo=SQL_ECHO, pool_pre_ping=True)
 
 SessionLocal = sessionmaker(
     bind=engine,
