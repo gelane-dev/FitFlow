@@ -67,8 +67,8 @@ flowchart LR
 | `app/routers/` | Endpoints por domínio: `auth`, `usuarios`, `admin`, `exercicios`, `fichas`, `treino`, `historico`, `sessoes`, `evolucao`, `avaliacoes` e, da gestão da academia, `gestao_alunos`, `equipe`, `planos`, `matriculas`, `pagamentos`, `acessos`, `paineis`, `professor_web`, `auditoria`, `configuracao` — ver [[API]]. `routers/main.py` é só um alias de `app.main` |
 | `app/services/` | Regras reutilizadas pelos routers (ver tabela abaixo) |
 | `app/scripts/criar_admin.py` | `python -m app.scripts.criar_admin --email X [--senha Y]` (ADR-017) |
-| `alembic/` | 18 migrações; head `b7c8d9e0f1a2` (gestão da academia, [[Database]]) |
-| `tests/` | pytest: 539 testes (+1 pulado em SQLite) em 31 arquivos ([[Testing]]) |
+| `alembic/` | 19 migrações; head `c8d9e0f1a2b3` (índices únicos de ordem, TD-23; [[Database]]) |
+| `tests/` | pytest: 570 testes (+1 pulado em SQLite) em 34 arquivos ([[Testing]]) |
 
 Serviços (`backend/app/services/`):
 
@@ -129,7 +129,7 @@ Quando um domínio crescer (ex.: periodização, avaliação física com cálcul
 | `src/types/` | Tipos de request/response |
 | `src/contexts/AuthContext.tsx` | Sessão: `usuario` (id, email, tipo, foto, ativo), `carregando`, `entrar`, `sair` (na web chama `POST /logout`), `recarregarUsuario`; `estaAutenticado` derivado de `usuario` |
 | `src/storage/secureStorage.ts` | Token JWT no SecureStore no mobile; **na web não guarda nada** (a sessão é o cookie `HttpOnly`, ADR-034) |
-| `jest.config.js` / `jest.setup.ts` / `eslint.config.js` | Testes (890 em 68 suítes) e lint |
+| `jest.config.js` / `jest.setup.ts` / `eslint.config.js` | Testes (924 em 70 suítes) e lint |
 | `src/**/__tests__/` | Testes de utils, services e hooks (`useCronometro`, `useSessaoExecucao`) |
 
 Rotas (guarda em `src/app/_layout.tsx` com `Stack.Protected`, ver [[Decisions#ADR-015 Sessão no app]]). Os grupos entre parênteses organizam as pastas e **não aparecem na URL** (ADR-031); cada perfil tem um `Stack` e, para as telas de aba, um subgrupo `(abas)` com `Tabs`:

@@ -1,10 +1,10 @@
 # FitFlow
 
-Aplicativo mobile para gerenciamento de treinos de academia, com uma API REST para organizar usuários, exercícios, fichas e sessões de treino.
+Sistema de gestão de academia: aplicativo (Android, iOS e web) para treinos, alunos, matrículas, pagamentos e controle de entrada, com uma API REST.
 
 O projeto conecta um backend em **Python/FastAPI** a um aplicativo desenvolvido com **React Native e Expo**. O foco é construir fluxos reais de gerenciamento de treinos, com autenticação, permissões por perfil e persistência em banco de dados relacional.
 
-**Status:** em desenvolvimento ativo. Os fluxos de professor e de aluno estão implementados e testados por máquina (pytest, jest e E2E no navegador); a validação em dispositivo físico e a primeira execução do CI no GitHub ainda estão pendentes.
+**Status:** em desenvolvimento ativo. Os fluxos de admin, recepção, professor e aluno estão implementados e testados por máquina (pytest, jest e E2E no navegador). O deploy gratuito (Render + Neon) e a geração do APK estão descritos em [`docs/Deploy.md`](docs/Deploy.md).
 
 ## Visão geral
 
@@ -33,7 +33,12 @@ O FitFlow está sendo desenvolvido como uma aplicação para apoiar a rotina de 
 - Avaliação física (peso, altura, IMC, gordura, massa muscular) criada e editada pelo professor autor.
 - Visão do professor sobre os alunos (fichas, sessões, evolução, avaliações).
 - Foto de perfil no Cloudinary, CORS e fuso horário configuráveis, comando para criar o admin inicial.
-- Migrações do banco de dados com Alembic (16 revisões).
+- Gestão da academia: papéis `admin`, `recepcao`, `professor` e `aluno`, com permissões da recepção ajustáveis pelo admin e professor restrito aos alunos vinculados.
+- Cadastro de aluno com aprovação pela recepção, planos, matrículas (situação vigente/vencendo/vencida calculada), pagamentos com estorno e comprovante, e controle de entrada com liberação manual.
+- Painéis do admin, da recepção e do professor; financeiro; configuração da academia; auditoria de todas as operações de gestão.
+- Fichas com rascunho, publicação em versões numeradas e duplicação.
+- Sessão web por cookie `HttpOnly` com proteção CSRF; no celular, token no SecureStore.
+- Migrações do banco de dados com Alembic.
 
 #### Aplicativo mobile
 - Fluxo de login com tratamento de erros e estado de carregamento.
@@ -49,6 +54,8 @@ O FitFlow está sendo desenvolvido como uma aplicação para apoiar a rotina de 
 - Telas do professor: alunos, detalhe do aluno, edição de ficha/treino/item, avaliações e evolução.
 - Telas do aluno: home com ficha vigente e treino de hoje, execução do treino com cronômetro de descanso, histórico, evolução (gráficos simples), avaliações e lembrete diário local.
 - Perfil: dados, e-mail, senha e foto.
+- Áreas do admin (alunos, equipe, planos, matrículas, financeiro, configurações, auditoria) e da recepção (entrada, alunos, pagamentos), com barra lateral e tabelas em telas largas.
+- Montador de fichas do professor na web (rascunho, publicar, versões).
 
 > O projeto continua em evolução. A disponibilidade de cada fluxo depende da integração atual com a API e deve ser validada no ambiente local.
 
@@ -85,7 +92,7 @@ FitFlow/
 │   │   ├── routers/       # Endpoints da API
 │   │   ├── schemas/       # Schemas Pydantic
 │   │   ├── services/      # Integrações e regras reutilizadas
-│   │   ├── scripts/       # criar_admin, criar_demo
+│   │   ├── scripts/       # criar_admin, criar_demo (só local)
 │   │   └── ...            # Banco de dados e configuração
 │   ├── alembic/           # Migrações do banco
 │   ├── tests/             # Testes (pytest)
@@ -102,7 +109,9 @@ FitFlow/
 │   │   └── ...            # Serviços, tipos e storage
 │   └── package.json
 ├── e2e/                   # Testes ponta a ponta (Playwright)
+├── docs/                  # Documentação técnica (arquitetura, API, banco, decisões, deploy)
 ├── .github/workflows/     # CI
+├── render.yaml            # Deploy da API no Render
 └── README.md
 ```
 
@@ -160,7 +169,7 @@ cp .env.exemplo .env     # PowerShell: Copy-Item .env.exemplo .env
 
 > Não envie arquivos `.env`, senhas, tokens ou credenciais para o repositório.
 
-Variáveis opcionais: `SQL_ECHO` (padrão `false`), `JWT_EXPIRA_MINUTOS` (padrão 30), `CORS_ORIGINS` (vazio ou `*` libera tudo sem credenciais; lista separada por vírgula restringe) e `APP_TIMEZONE` (padrão `America/Sao_Paulo`).
+Variáveis opcionais: `SQL_ECHO` (padrão `false`), `JWT_EXPIRA_MINUTOS` (padrão 30), `CORS_ORIGINS` (vazio ou `*` libera tudo sem credenciais; lista separada por vírgula restringe), `APP_TIMEZONE` (padrão `America/Sao_Paulo`), `COOKIE_SECURE` (padrão `false`; `true` em HTTPS) e `COOKIE_SAMESITE` (`lax`, `strict` ou `none`).
 
 ### 3. Aplicar as migrações
 
@@ -178,15 +187,15 @@ python -m app.scripts.criar_admin --email admin@exemplo.com
 
 Sem `--senha`, a senha é pedida no terminal. O comando recusa e-mails já cadastrados.
 
-#### Dados de demonstração (opcional)
+#### Dados de demonstração (só desenvolvimento local)
 
-Para ver o app com conteúdo (capturas de tela, demonstrações), rode dentro de `backend/`:
+Para ver o app com conteúdo num banco local, rode dentro de `backend/`:
 
 ```bash
 python -m app.scripts.criar_demo
 ```
 
-O script usa o `DATABASE_URL` do `.env`, é **idempotente** (pode rodar várias vezes) e **nunca apaga dados**. Cria o professor `prof.demo@fitflow.com` e o aluno `aluno.demo@fitflow.com` (senha dos dois: `Demo@1234`), 8 exercícios, uma ficha vigente com 4 treinos (um deles cai no dia de hoje), 8 sessões finalizadas nas últimas 3 semanas com evolução de carga e 2 avaliações físicas. Não use em produção.
+O script usa o `DATABASE_URL` do `.env`, é **idempotente** (pode rodar várias vezes) e **nunca apaga dados**. Cria o professor `prof.demo@fitflow.com` e o aluno `aluno.demo@fitflow.com` (senha dos dois: `Demo@1234`), 8 exercícios, uma ficha vigente com 4 treinos (um deles cai no dia de hoje), 8 sessões finalizadas nas últimas 3 semanas com evolução de carga e 2 avaliações físicas. **Não use em produção**: o deploy não cria dados fictícios (ver [`docs/Deploy.md`](docs/Deploy.md)).
 
 ### 4. Iniciar a API
 
@@ -243,8 +252,8 @@ Frontend (dentro de `frontend/`):
 
 ```bash
 npm run typecheck
-npm run lint       # 0 erros; 29 avisos conhecidos
-npm test           # 352 testes (jest-expo); `npm run test:ci` no CI
+npm run lint       # 0 erros; 31 avisos conhecidos
+npm test           # 924 testes (jest-expo); `npm run test:ci` no CI
 ```
 
 E2E no navegador (Playwright sobre o build web; usa `backend/venv` e `frontend/node_modules`, então faça as etapas 2 e 5 antes):
@@ -256,7 +265,11 @@ npx playwright install chromium   # primeira vez
 npm test                          # leva alguns minutos; ver e2e/README.md
 ```
 
-O CI (`.github/workflows/ci.yml`, em todo `push` e `pull_request`; ainda não foi executado no GitHub) tem três jobs: **backend** (Python 3.13, `pytest` em SQLite), **backend-postgres** (serviço `postgres:16`, `pytest` completo e o teste de migrações) e **frontend** (Node 24, `npm ci`, typecheck, lint e jest). O E2E fica fora do CI (ADR-027).
+O CI (`.github/workflows/ci.yml`, em todo `push` e `pull_request`) tem três jobs: **backend** (Python 3.13, `pytest` em SQLite), **backend-postgres** (serviço `postgres:16`, `pytest` completo e o teste de migrações) e **frontend** (Node 24, `npm ci`, typecheck, lint e jest). O E2E fica fora do CI (ADR-027).
+
+## Deploy e APK
+
+API no Render e PostgreSQL no Neon (planos gratuitos, `render.yaml` na raiz) e APK Android pelo EAS Build (`frontend/eas.json`) ou build local. Passo a passo, criação do admin inicial e limitações em [`docs/Deploy.md`](docs/Deploy.md).
 
 ## Segurança e acesso
 
@@ -268,10 +281,9 @@ Antes de disponibilizar a aplicação publicamente, é importante revisar config
 
 O desenvolvimento segue em evolução. Entre as áreas que podem receber melhorias estão:
 
-- Validar os fluxos mobile em dispositivo físico (Expo Go) e executar o CI no GitHub.
-- Quitar a dívida técnica: religar a regra de lint `react-hooks/set-state-in-effect`, corrigir os avisos de import do axios.
-- Funcionalidades deixadas de fora de propósito: ciclos de periodização, push notifications, refresh token.
-- Preparar configuração de produção e deploy (CORS, segredos, token na web).
+- Validar os fluxos no APK em dispositivo físico.
+- Quitar a dívida técnica restante ([`docs/Technical-Debt.md`](docs/Technical-Debt.md)), como religar a regra de lint `react-hooks/set-state-in-effect`.
+- Funcionalidades deixadas de fora de propósito: gateway de pagamento, push notifications, refresh token, várias academias.
 
 ## Objetivo técnico
 

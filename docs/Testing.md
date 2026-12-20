@@ -127,6 +127,8 @@ Total atual: 68 suítes, 890 testes (`npm test`; `npm run test:ci` em CI).
 
 Contagens registradas ao fechar a expansão de gestão (GA-01 a GA-11): backend **539 testes + 1 skipped** em 31 arquivos; frontend **899 testes em 68 suítes**; E2E **14 cenários**; lint **0 erros e 31 avisos** (TD-38); typecheck sem erros. A suíte em PostgreSQL e o `alembic check` continuam exigindo `TEST_POSTGRES_URL`. O CI do GitHub ainda não foi executado (TD-42) e o E2E segue fora do CI (ADR-027).
 
+Contagens em 20/12/2026, depois do TD-23/TD-45: backend **570 testes + 1 skipped** em 34 arquivos (novos: `test_td23_td45.py` e `test_migracao_ordem_unica.py`); frontend **924 testes em 70 suítes**; lint **0 erros e 31 avisos**.
+
 O histórico das rodadas anteriores, com os comandos e as saídas de cada QA, segue abaixo.
 
 ## Resultados

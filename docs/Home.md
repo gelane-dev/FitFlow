@@ -14,7 +14,7 @@ Sistema de gestão de treinos para academia: **professores** montam fichas e tre
 | Nota | Conteúdo |
 |---|---|
 | [[Architecture]] | Stack real, camadas, papéis e RBAC, rotas por perfil, `e2e/` e CI |
-| [[Database]] | Entidades, relacionamentos, ERD, cadeia de 18 migrações |
+| [[Database]] | Entidades, relacionamentos, ERD, cadeia de 19 migrações |
 | [[API]] | As 117 operações HTTP, perfis e permissões |
 | [[Roadmap]] | Fases (semanas 1–10) e o que cada fase entregou |
 | [[Backlog]] | Ideias deixadas de fora de propósito |
@@ -39,7 +39,7 @@ As exceções conscientes (ciclos de periodização, push, refresh token, gatewa
 
 | Área | Situação |
 |---|---|
-| Banco + migrações (PostgreSQL/Alembic) | ✅ 18 migrações, head `b7c8d9e0f1a2`; aplicam do zero em Postgres (teste `test_migracoes.py` com `TEST_POSTGRES_URL`) |
+| Banco + migrações (PostgreSQL/Alembic) | ✅ 19 migrações, head `c8d9e0f1a2b3`; aplicam do zero em Postgres (teste `test_migracoes.py` com `TEST_POSTGRES_URL`) |
 | Auth JWT + papéis | ✅ admin, recepção, professor, aluno; cookie `HttpOnly` na web + Bearer no mobile; conta desativada corta o acesso; cadastro de aluno com aprovação. Sem refresh token |
 | Exercícios + Cloudinary | ✅ biblioteca da academia e exercícios próprios do professor (`instrucoes`) |
 | Fichas → treinos → itens | ✅ vigência, rascunho/publicada, versões, duplicar, `dia_semana` opcional, observação por item, reordenação atômica |
@@ -50,7 +50,7 @@ As exceções conscientes (ciclos de periodização, push, refresh token, gatewa
 | Recepção | ✅ painel, entrada (liberação manual), cadastro/aprovação, matrículas, pagamentos e comprovante |
 | Lembretes | ✅ notificações **locais** (`expo-notifications`); não funcionam na web |
 | Perfil (dados, e-mail, senha, foto) | ✅ foto no Cloudinary |
-| Testes automatizados | ✅ 539 testes de backend (pytest, +1 pulado sem `TEST_POSTGRES_URL`) · ✅ 890 testes de frontend (jest, 68 suítes) · ✅ 14 cenários E2E (Playwright) · ✅ typecheck · ⚠️ lint com 31 warnings, 0 erros |
+| Testes automatizados | ✅ 570 testes de backend (pytest, +1 pulado sem `TEST_POSTGRES_URL`) · ✅ 924 testes de frontend (jest, 70 suítes) · ✅ 14 cenários E2E (Playwright) · ✅ typecheck · ⚠️ lint com 31 warnings, 0 erros |
 | CI (GitHub Actions) | ✅ criado em `.github/workflows/ci.yml`; **ainda não executado no GitHub** |
 | App em dispositivo real | ❌ não testado (lembretes não funcionam no Expo Go, TD-57) |
 
