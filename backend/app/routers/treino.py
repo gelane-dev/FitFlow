@@ -7,7 +7,7 @@ from ..core.seguranca import verificar_aluno
 from ..schemas.treino import TreinoCriar, TreinoResposta, AtualizarTreino, TreinoDiaResposta, OrdenarItens
 from ..schemas.treino import ItemTreinoDiaResposta
 from ..services.respostas import montar_item_treino
-from ..services.fichas import ator_professor_ou_admin, contar_itens_por_treino, obter_ficha_gerenciavel, registrar_alteracao
+from ..services.fichas import ator_professor_ou_admin, contar_itens_por_treino, obter_ficha_gerenciavel, registrar_alteracao, gravar_ordens, traduzir_ordem_duplicada
 from ..models import Ficha, Treino, ItemFicha, Exercicio
 from ..core.tempo import agora
 from ..enums.dia_semana import DiaSemana
@@ -37,9 +37,10 @@ def criar_treino(dados: TreinoCriar, ator=Depends(ator_professor_ou_admin), db: 
     )
 
     db.add(treino)
-    db.flush()
-    registrar_alteracao(db, ator, ficha, "treino.criar", "treino", treino.id, f"Treino \"{treino.nome}\" criado na ficha \"{ficha.nome}\"")
-    db.commit()
+    with traduzir_ordem_duplicada(db):
+        db.flush()
+        registrar_alteracao(db, ator, ficha, "treino.criar", "treino", treino.id, f"Treino \"{treino.nome}\" criado na ficha \"{ficha.nome}\"")
+        db.commit()
     db.refresh(treino)
 
     return treino
@@ -94,7 +95,8 @@ def atualizar_treino(id: int, dados: AtualizarTreino, ator=Depends(ator_professo
     treino.ordem = dados.ordem
 
     registrar_alteracao(db, ator, ficha, "treino.editar", "treino", treino.id, f"Treino \"{treino.nome}\" editado na ficha \"{ficha.nome}\"")
-    db.commit()
+    with traduzir_ordem_duplicada(db):
+        db.commit()
     db.refresh(treino)
 
     return TreinoResposta(
@@ -224,11 +226,11 @@ def reordenar_itens(treino_id: int, dados: OrdenarItens, ator=Depends(ator_profe
             detail="Ordens duplicadas"
         )
 
-    for item_id, ordem in novas.items():
-        por_id[item_id].ordem = ordem
-
-    registrar_alteracao(db, ator, ficha, "item.reordenar", "treino", treino.id, f"Itens reordenados no treino \"{treino.nome}\"")
-    db.commit()
+    # Duas fases: trocar posições (1↔2) violaria o índice único parcial no meio do flush (TD-23)
+    with traduzir_ordem_duplicada(db, detalhe_item="Ordens duplicadas", status_code=400):
+        gravar_ordens(db, [(por_id[item_id], ordem) for item_id, ordem in novas.items()])
+        registrar_alteracao(db, ator, ficha, "item.reordenar", "treino", treino.id, f"Itens reordenados no treino \"{treino.nome}\"")
+        db.commit()
 
     ordenados = db.scalars(
         select(ItemFicha).join(Exercicio).options(contains_eager(ItemFicha.exercicio)).where(

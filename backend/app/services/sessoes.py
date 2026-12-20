@@ -109,9 +109,16 @@ def listar_sessoes_aluno(
     ]
 
 
-def buscar_sessao_do_aluno(db: Session, sessao_id: int, aluno: Aluno) -> SessaoTreino:
-    sessao = db.scalar(
-        select(SessaoTreino).where(SessaoTreino.id == sessao_id, SessaoTreino.aluno_id == aluno.id))
+def buscar_sessao_do_aluno(db: Session, sessao_id: int, aluno: Aluno, bloquear: bool = False) -> SessaoTreino:
+    """`bloquear=True` (escritas) trava a linha com FOR UPDATE até o fim da transação (TD-45).
+
+    No PostgreSQL, registrar série e finalizar a sessão passam a se serializar; o SQLite ignora o lock.
+    `populate_existing` garante que `finalizada_em` seja relido depois de obtido o lock.
+    """
+    consulta = select(SessaoTreino).where(SessaoTreino.id == sessao_id, SessaoTreino.aluno_id == aluno.id)
+    if bloquear:
+        consulta = consulta.with_for_update().execution_options(populate_existing=True)
+    sessao = db.scalar(consulta)
     if not sessao:
         raise HTTPException(status_code=404, detail="Sessão não encontrada")
     return sessao

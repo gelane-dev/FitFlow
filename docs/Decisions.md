@@ -218,6 +218,11 @@ Formato: contexto → decisão → consequências. Status: **Aceita**, **Propost
 **Decisão:** o professor só gerencia fichas e avaliações de aluno **vinculado a ele**. Quando o admin troca o professor do aluno (`PUT /admin/alunos/{id}/professor` ou `transferir-alunos`), as fichas ativas do aluno passam para o novo professor (`fichas.professor_id`); avaliações mantêm o autor, e só o professor vinculado edita (o admin lê, não edita avaliações). Aluno sem professor: só o admin gerencia as fichas dele.
 **Motivo:** o novo responsável precisa continuar o treino; o antigo perde o acesso junto com o vínculo. Autoria fica nas versões e na auditoria.
 
+## ADR-040 Unicidade de ordem no banco e lock da sessão
+**Status:** aceita (20/12/2026).
+**Decisão:** índices únicos parciais `uq_itens_ficha_treino_ordem_ativo` (`itens_ficha (treino_id, ordem) WHERE ativo`) e `uq_treino_ficha_ordem_ativo` (`treino (ficha_id, ordem) WHERE ativo`), migração `c8d9e0f1a2b3`, que aborta sem alterar dados se já houver duplicatas. Como o índice não é adiável, as escritas que trocam ordens em lote gravam em duas fases (ordens temporárias + `flush`, depois as finais). Os checks em Python e as mensagens continuam; um `IntegrityError` concorrente vira a mesma resposta de contrato. As escritas na sessão de treino (registrar execuções e finalizar) carregam a linha com `with_for_update()`.
+**Motivo:** fecha TD-23 e TD-45 (condições de corrida) sem mudar a API.
+
 ## Propostas aguardando decisão
 
 Nenhuma no momento (ADR-P01→012, P02→013, P03→014).

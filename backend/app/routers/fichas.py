@@ -13,6 +13,7 @@ from ..services.acesso_aluno import obter_aluno_acessivel
 from ..services.fichas import (
     ator_professor_ou_admin, hoje, data_inicio_efetiva, dados_vigencia, validar_periodo, contar_treinos_por_ficha,
     obter_ficha_gerenciavel, registrar_alteracao, montar_ficha_completa, duplicar_ficha, duplicar_item, aplicar_ficha_completa,
+    traduzir_ordem_duplicada,
 )
 from ..services import auditoria, versoes_ficha
 from ..models import Aluno, Ficha, ItemFicha, Exercicio, Treino
@@ -161,10 +162,11 @@ def criar_itens_ficha(criar: ItemFichaCriar, ator=Depends(ator_professor_ou_admi
     )
 
     db.add(item)
-    db.flush()
-    registrar_alteracao(db, ator, ficha, "item.criar", "item", item.id, f"Item \"{exercicio.nome}\" adicionado à ficha \"{ficha.nome}\"",
-                        {"treino_id": treino.id, "exercicio_id": exercicio.id})
-    db.commit()
+    with traduzir_ordem_duplicada(db):
+        db.flush()
+        registrar_alteracao(db, ator, ficha, "item.criar", "item", item.id, f"Item \"{exercicio.nome}\" adicionado à ficha \"{ficha.nome}\"",
+                            {"treino_id": treino.id, "exercicio_id": exercicio.id})
+        db.commit()
     db.refresh(item)
 
     return montar_item_treino(item, exercicio)
@@ -251,7 +253,8 @@ def atualizar_itens_ficha(id: int, dados: AtualizarItemFicha, ator=Depends(ator_
         item_ficha.observacao = dados.observacao
 
     registrar_alteracao(db, ator, ficha, "item.editar", "item", item_ficha.id, f"Item editado na ficha \"{ficha.nome}\"")
-    db.commit()
+    with traduzir_ordem_duplicada(db):
+        db.commit()
     db.refresh(item_ficha)
 
     return item_ficha
@@ -268,8 +271,9 @@ def duplicar_item_ficha(id: int, ator=Depends(ator_professor_ou_admin), db: Sess
         )
 
     ficha = obter_ficha_gerenciavel(db, ator, item.ficha_id, "Você não tem permissão para alterar esta ficha de treino")
-    copia = duplicar_item(db, ator, item, ficha)
-    db.commit()
+    with traduzir_ordem_duplicada(db):
+        copia = duplicar_item(db, ator, item, ficha)
+        db.commit()
     db.refresh(copia)
 
     return montar_item_treino(copia)
@@ -371,10 +375,11 @@ def atualizar_ficha_completa(id: int, dados: AtualizarFichaCompleta, ator=Depend
 
     # Tudo ou nada: qualquer falha desfaz a transação inteira (a ficha nunca fica pela metade)
     try:
-        resumo = aplicar_ficha_completa(db, ator, ficha, dados)
-        registrar_alteracao(db, ator, ficha, "ficha.editar", "ficha", ficha.id, f"Ficha \"{ficha.nome}\" editada",
-                            {"completa": True, **resumo})
-        db.commit()
+        with traduzir_ordem_duplicada(db):
+            resumo = aplicar_ficha_completa(db, ator, ficha, dados)
+            registrar_alteracao(db, ator, ficha, "ficha.editar", "ficha", ficha.id, f"Ficha \"{ficha.nome}\" editada",
+                                {"completa": True, **resumo})
+            db.commit()
     except Exception:
         db.rollback()
         raise

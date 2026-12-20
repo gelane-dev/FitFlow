@@ -113,7 +113,7 @@ def test_migracao_encadeia_em_a6b7c8d9e0f1_e_e_a_unica_head():
     config.set_main_option("script_location", str(BACKEND / "alembic"))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["b7c8d9e0f1a2"]
+    assert script.get_heads() == ["c8d9e0f1a2b3"]
     assert script.get_revision("b7c8d9e0f1a2").down_revision == "a6b7c8d9e0f1"
 
 

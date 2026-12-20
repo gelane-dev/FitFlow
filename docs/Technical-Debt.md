@@ -12,7 +12,7 @@ Levantamento da auditoria de 30/10/2026, atualizado após as Fases 0 a 5, as rev
 
 ## Resumo do que ainda está aberto
 
-TD-12, TD-17, TD-18, TD-21, TD-22, TD-23, TD-24, TD-27, TD-28, TD-29, TD-35, TD-36 (antigos), TD-37 a TD-56 e TD-58 a TD-64 (redesenho de 31/10). Os mais relevantes: **TD-37** (regra de lint desligada), **TD-39** (alembic no SQLite), **TD-41/42** (CI nunca executado no GitHub) e **TD-55** (app nunca testado em dispositivo).
+TD-12, TD-17, TD-18, TD-21, TD-22, TD-24, TD-27, TD-28, TD-29, TD-35, TD-36 (antigos), TD-37 a TD-56 e TD-58 a TD-64 (redesenho de 31/10). Os mais relevantes: **TD-37** (regra de lint desligada), **TD-39** (alembic no SQLite), **TD-41/42** (CI nunca executado no GitHub) e **TD-55** (app nunca testado em dispositivo).
 
 ## Backend
 
@@ -43,7 +43,8 @@ TD-12, TD-17, TD-18, TD-21, TD-22, TD-23, TD-24, TD-27, TD-28, TD-29, TD-35, TD-
 | TD-29 | Ramo 404 inalcançável e consulta duplicada em `GET /perfil/professor` e `/perfil/aluno` | `usuarios.py` | 🟡 | 💤 |
 | TD-43 | N+1 residual por item/exercício: `GET /ficha/{id}`, `GET /ficha/itens/treino/{id}`, `treinos_dia`. O `join(Exercicio)` só filtra; falta `joinedload(ItemFicha.exercicio)` | `fichas.py:~190-204,395-402`, `treino.py:190-192` | 🟡 | 💤 (revisão backend, rodada 2) |
 | TD-44 | `PUT /treino/{id}/itens/ordem` devolve itens de exercício inativo; `GET /ficha/itens/treino/{id}` e `/treino/hoje` os filtram | `treino.py:267-270` | 🟡 | 💤 |
-| TD-45 | Corrida entre `POST /sessoes/{id}/execucoes` e `finalizar`: `exigir_sessao_aberta` sem lock (`with_for_update()` resolveria) | `services/sessoes.py` | 🟡 | 💤 impacto baixo |
+| TD-45 | Corrida entre `POST /sessoes/{id}/execucoes` e `finalizar`: `exigir_sessao_aberta` sem lock (`with_for_update()` resolveria) | `services/sessoes.py` | 🟡 | ✅ `buscar_sessao_do_aluno(..., bloquear=True)` usa `with_for_update()` nas escritas (registrar, finalizar, `POST /ficha/treino` com `sessao_id`); SQLite ignora o lock |
+| TD-70 | `gravar_ordens` usa `-id` como ordem temporária; só `PUT /treino/{id}/itens/ordem` valida `ordem >= 1`, então uma ordem negativa gravada por outra rota poderia colidir (vira o 409/400 de contrato, não corrompe dados). O mapeamento do `IntegrityError` depende do nome do índice na mensagem do driver | `services/fichas.py`, `schemas/` | 🟢 | 💤 validar `ordem >= 1` em todos os schemas |
 | TD-46 | Teste de concorrência faz monkeypatch por **posição** da chamada (`n == 3` de `db.scalar`); quebra se uma consulta for adicionada antes | `tests/test_correcoes_revisao.py:227-237` | 🟡 | 💤 trocar por evento `before_commit` |
 | TD-47 | `GET /perfil` com mensagem `Usuario` sem acento e 404 vs 401 em e-mail/senha (B-4 da Fase 1–2) | `usuarios.py` | 🟡 | 💤 (mensagens são contrato) |
 
@@ -59,7 +60,7 @@ TD-12, TD-17, TD-18, TD-21, TD-22, TD-23, TD-24, TD-27, TD-28, TD-29, TD-35, TD-
 | # | Problema | Sev. | Status |
 |---|---|---|---|
 | TD-22 | `itens_ficha.ficha_id` redundante com `treino.ficha_id` | 🟡 | 💤 documentado; manter consistente no código |
-| TD-23 | Unicidade de ordem/exercício só no código (condição de corrida); só a sessão aberta ganhou índice único (ADR-029) | 🟡 | 💤 |
+| TD-23 | Unicidade de ordem/exercício só no código (condição de corrida); só a sessão aberta ganhou índice único (ADR-029) | 🟡 | ✅ migração `c8d9e0f1a2b3`: índices únicos parciais `uq_itens_ficha_treino_ordem_ativo` e `uq_treino_ficha_ordem_ativo` (`WHERE ativo`); trocas em lote gravam em duas fases (`gravar_ordens`); `IntegrityError` vira o 409/400 do check. Unicidade de **exercício** por treino segue não sendo regra |
 | TD-24 | Migrações antigas adicionam colunas NOT NULL sem default (`222f16e3ce67`, `7bb72965c3b5`, `e4444f75bdc7`, `81d766226503`): falham em banco com dados | 🟡 | 💤 não editar migrações aplicadas; usar `server_default` daqui em diante |
 | TD-25 | `avaliacoes_fisicas.observacao` NOT NULL | 🟡 | ✅ migração `e4f5a6b7c8d9` |
 | TD-39 | **`alembic upgrade head` não roda em SQLite**: `e4444f75bdc7` usa `ALTER ADD CONSTRAINT` (e `7a0d6ebef000` usa `alter_column`). O teste de migrações é pulado sem `TEST_POSTGRES_URL`, e o E2E (`e2e/scripts/criar_schema.py`) tenta o alembic e cai em `Base.metadata.create_all` | 🟡 | 💤 corrigir exigiria editar migração aplicada (batch mode) |

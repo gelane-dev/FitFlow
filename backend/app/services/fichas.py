@@ -1,7 +1,9 @@
+from contextlib import contextmanager
 from datetime import date
 
 from fastapi import Depends, HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from ..core.seguranca import obter_usuario_atual, verificar_professor
@@ -15,6 +17,55 @@ from .respostas import montar_item_treino
 MENSAGEM_DATA_FIM = "A data final deve ser posterior à data inicial"
 MENSAGEM_ORDEM_TREINO = "Já existe um treino com esta ordem nesta ficha"
 MENSAGEM_ORDEM_ITEM = "Já existe um exercício com esta ordem neste treino"
+
+
+def erro_ordem_duplicada(erro: IntegrityError, detalhe_item: str = MENSAGEM_ORDEM_ITEM,
+                         detalhe_treino: str = MENSAGEM_ORDEM_TREINO, status_code: int = 409) -> HTTPException | None:
+    """Converte a violação dos índices únicos de ordem (TD-23) na resposta que o check em Python já devolve.
+
+    Devolve None se o IntegrityError é de outra constraint (quem chama deve relançá-lo).
+    """
+    texto = str(erro.orig)
+    if "uq_itens_ficha_treino_ordem_ativo" in texto or "itens_ficha.ordem" in texto:
+        return HTTPException(status_code=status_code, detail=detalhe_item)
+    if "uq_treino_ficha_ordem_ativo" in texto or "treino.ordem" in texto:
+        return HTTPException(status_code=status_code, detail=detalhe_treino)
+    return None
+
+
+@contextmanager
+def traduzir_ordem_duplicada(db: Session, **mensagens):
+    """Dentro do bloco, o IntegrityError dos índices de ordem vira a HTTPException do check em Python.
+
+    Faz rollback antes de levantar. Outros IntegrityError passam intactos. `mensagens` aceita
+    `detalhe_item`, `detalhe_treino` e `status_code` (ver `erro_ordem_duplicada`).
+    """
+    try:
+        yield
+    except IntegrityError as erro:
+        db.rollback()
+        resposta = erro_ordem_duplicada(erro, **mensagens)
+        if resposta is None:
+            raise
+        raise resposta from erro
+
+
+def gravar_ordens(db: Session, ordens: list[tuple[Treino | ItemFicha, int]]) -> None:
+    """Grava as ordens finais de vários registros ATIVOS sem violar o índice único no meio do flush.
+
+    O índice único parcial (TD-23) não é deferrable e o flush grava em ordem de chave primária, então
+    trocar posições (1↔2) colidiria. Fase 1: ordens temporárias negativas (-id, únicas); fase 2: as finais.
+    Na mesma transação; só mexe nos registros cuja ordem muda.
+    """
+    mudam = [(obj, final) for obj, final in ordens if obj.ordem != final]
+    if not mudam:
+        return
+    for obj, _ in mudam:
+        obj.ordem = -obj.id
+    db.flush()
+    for obj, final in mudam:
+        obj.ordem = final
+    db.flush()
 
 
 def hoje() -> date:
@@ -227,10 +278,8 @@ def duplicar_item(db: Session, ator: tuple, item: ItemFicha, ficha: Ficha) -> It
         select(ItemFicha).where(
             ItemFicha.treino_id == item.treino_id, ItemFicha.ativo.is_(True), ItemFicha.ordem > item.ordem
         ).order_by(ItemFicha.ordem.desc())).all()
-    # Do último para o primeiro, evitando colisão transitória de ordem
-    for seguinte in seguintes:
-        seguinte.ordem += 1
-    db.flush()
+    # Duas fases (gravar_ordens): o flush não respeita a ordem do loop e o índice único não é deferrable
+    gravar_ordens(db, [(seguinte, seguinte.ordem + 1) for seguinte in seguintes])
 
     copia = ItemFicha(
         ficha_id=item.ficha_id, treino_id=item.treino_id, exercicio_id=item.exercicio_id,
@@ -334,6 +383,21 @@ def aplicar_ficha_completa(db: Session, ator: tuple, ficha: Ficha, dados: Atuali
                     db.delete(item)
                 resumo["itens_removidos"] += 1
 
+    # Libera as ordens das remoções e estaciona as ordens que vão mudar (TD-23): o índice único parcial
+    # não aceita trocas de posição no meio do flush. Depois disto cada linha ativa tem a ordem final ou uma negativa.
+    db.flush()
+    estacionar = [(treinos_atuais[t.id], t.ordem) for t in dados.treinos if t.id is not None]
+    for treino_dados in dados.treinos:
+        if treino_dados.id is not None:
+            atuais = {i.id: i for i in itens_atuais[treino_dados.id]}
+            estacionar += [(atuais[i.id], i.ordem) for i in treino_dados.itens if i.id is not None]
+    mudam = [obj for obj, final in estacionar if obj.ordem != final]
+    originais = {obj: obj.ordem for obj in mudam}  # para o resumo "atualizados" comparar com a ordem original
+    for obj in mudam:
+        obj.ordem = -obj.id
+    if mudam:
+        db.flush()
+
     # Criações e atualizações
     for treino_dados in dados.treinos:
         if treino_dados.id is None:
@@ -345,7 +409,7 @@ def aplicar_ficha_completa(db: Session, ator: tuple, ficha: Ficha, dados: Atuali
             existentes: dict[int, ItemFicha] = {}
         else:
             treino = treinos_atuais[treino_dados.id]
-            if (treino.nome, treino.dia_semana, treino.ordem) != (
+            if (treino.nome, treino.dia_semana, originais.get(treino, treino.ordem)) != (
                     treino_dados.nome, treino_dados.dia_semana, treino_dados.ordem):
                 resumo["treinos_atualizados"] += 1
             treino.nome = treino_dados.nome
@@ -365,8 +429,8 @@ def aplicar_ficha_completa(db: Session, ator: tuple, ficha: Ficha, dados: Atuali
                 resumo["itens_criados"] += 1
                 continue
             item = existentes[item_dados.id]
-            if (item.exercicio_id, item.series, item.repeticoes, item.carga, item.descanso, item.ordem,
-                    item.observacao) != novos:
+            if (item.exercicio_id, item.series, item.repeticoes, item.carga, item.descanso,
+                    originais.get(item, item.ordem), item.observacao) != novos:
                 resumo["itens_atualizados"] += 1
             (item.exercicio_id, item.series, item.repeticoes, item.carga, item.descanso, item.ordem,
              item.observacao) = novos

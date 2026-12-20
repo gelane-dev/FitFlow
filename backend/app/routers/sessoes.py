@@ -22,7 +22,7 @@ def iniciar_sessao(dados: SessaoCriar, aluno=Depends(verificar_aluno), db: Sessi
 @router.post("/sessoes/{id}/execucoes", response_model=list[HistoricoResposta])
 def registrar_execucoes(id: int, dados: ExecucoesCriar, aluno=Depends(verificar_aluno), db: Session = Depends(get_db)):
 
-    sessao = servico.buscar_sessao_do_aluno(db, id, aluno)
+    sessao = servico.buscar_sessao_do_aluno(db, id, aluno, bloquear=True)
 
     return servico.registrar_execucoes(db, sessao, aluno, dados.execucoes)
 
@@ -30,7 +30,7 @@ def registrar_execucoes(id: int, dados: ExecucoesCriar, aluno=Depends(verificar_
 def finalizar_sessao(id: int, dados: SessaoFinalizar | None = None, aluno=Depends(verificar_aluno), db: Session = Depends(get_db)):
 
     dados = dados or SessaoFinalizar()
-    sessao = servico.buscar_sessao_do_aluno(db, id, aluno)
+    sessao = servico.buscar_sessao_do_aluno(db, id, aluno, bloquear=True)
     sessao = servico.finalizar_sessao(db, sessao, dados.esforco, dados.comentario)
 
     return servico.montar_sessao(sessao)

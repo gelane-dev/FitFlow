@@ -45,7 +45,7 @@ def treino_realizado(dados: ExecucaoHistorico, aluno=Depends(verificar_aluno), d
         )
 
     if dados.sessao_id is not None:
-        sessao = buscar_sessao_do_aluno(db, dados.sessao_id, aluno)
+        sessao = buscar_sessao_do_aluno(db, dados.sessao_id, aluno, bloquear=True)
         exigir_sessao_aberta(sessao)
 
         if sessao.treino_id != item_ficha.treino_id:

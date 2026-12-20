@@ -1,10 +1,15 @@
-from sqlalchemy import Integer, Float, ForeignKey, Boolean, String
+from sqlalchemy import Integer, Float, ForeignKey, Boolean, String, Index, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
 
 class ItemFicha(Base):
     __tablename__ = "itens_ficha"
+    # TD-23: ordem única entre os itens ATIVOS do treino (inativos podem repetir ordem)
+    __table_args__ = (
+        Index("uq_itens_ficha_treino_ordem_ativo", "treino_id", "ordem", unique=True,
+              postgresql_where=text("ativo = true"), sqlite_where=text("ativo = 1")),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     ficha_id: Mapped[int] = mapped_column(ForeignKey("fichas.id"))
     ficha: Mapped["Ficha"] = relationship(back_populates="itens")
