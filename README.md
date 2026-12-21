@@ -29,7 +29,7 @@ O FitFlow está sendo desenvolvido como uma aplicação para apoiar a rotina de 
 - Consulta ao histórico de execução do aluno.
 - Vigência de fichas (`data_inicio`/`data_fim`), edição de ficha, treino e item e reordenação atômica dos itens.
 - Sessões de treino: execução série a série, finalização com esforço percebido (1–10) e comentário.
-- Evolução de carga e volume por exercício, visível ao aluno e a qualquer professor.
+- Evolução de carga e volume por exercício, visível ao aluno e ao professor vinculado a ele.
 - Avaliação física (peso, altura, IMC, gordura, massa muscular) criada e editada pelo professor autor.
 - Visão do professor sobre os alunos (fichas, sessões, evolução, avaliações).
 - Foto de perfil no Cloudinary, CORS e fuso horário configuráveis, comando para criar o admin inicial.
@@ -282,7 +282,7 @@ Antes de disponibilizar a aplicação publicamente, é importante revisar config
 O desenvolvimento segue em evolução. Entre as áreas que podem receber melhorias estão:
 
 - Validar os fluxos no APK em dispositivo físico.
-- Quitar a dívida técnica restante ([`docs/Technical-Debt.md`](docs/Technical-Debt.md)), como religar a regra de lint `react-hooks/set-state-in-effect`.
+- Resolver os avisos de lint conhecidos do frontend, o que inclui religar a regra `react-hooks/set-state-in-effect`.
 - Funcionalidades deixadas de fora de propósito: gateway de pagamento, push notifications, refresh token, várias academias.
 
 ## Objetivo técnico

@@ -5,7 +5,7 @@ atualizado: 2026-11-10
 
 # Banco de dados
 
-Voltar: [[Home]] · Relacionados: [[Architecture]] · [[API]] · [[Technical-Debt]]
+Relacionados: [[Architecture]] · [[API]]
 
 PostgreSQL, models em `backend/app/models/`, migrações em `backend/alembic/versions/`.
 
@@ -281,13 +281,13 @@ erDiagram
 
 ## Cadeia de migrações
 
-> **`c8d9e0f1a2b3` (TD-23)** cria dois índices únicos parciais: `uq_itens_ficha_treino_ordem_ativo` em `itens_ficha (treino_id, ordem) WHERE ativo` e `uq_treino_ficha_ordem_ativo` em `treino (ficha_id, ordem) WHERE ativo` (inativos podem repetir ordem). Antes de criar, a migração procura duplicatas ativas e, se achar, aborta com mensagem clara sem alterar dados. O downgrade remove os dois índices. Os índices não são deferrable: escritas em lote que trocam ordens (`PUT /treino/{id}/itens/ordem`, `PUT /ficha/{id}/completa`, duplicar item) gravam em duas fases (ordens negativas temporárias, `flush`, ordens finais).
+> **`c8d9e0f1a2b3`** cria dois índices únicos parciais: `uq_itens_ficha_treino_ordem_ativo` em `itens_ficha (treino_id, ordem) WHERE ativo` e `uq_treino_ficha_ordem_ativo` em `treino (ficha_id, ordem) WHERE ativo` (inativos podem repetir ordem). Antes de criar, a migração procura duplicatas ativas e, se achar, aborta com mensagem clara sem alterar dados. O downgrade remove os dois índices. Os índices não são deferrable: escritas em lote que trocam ordens (`PUT /treino/{id}/itens/ordem`, `PUT /ficha/{id}/completa`, duplicar item) gravam em duas fases (ordens negativas temporárias, `flush`, ordens finais).
 
-Head atual: `c8d9e0f1a2b3` (índices únicos de ordem, TD-23; antes dele `b7c8d9e0f1a2`, gestão da academia; 19 revisões, cadeia linear; `test_migracoes.py` confere uma única head). `a6b7c8d9e0f1` (escrita à mão, EV-01) só cria o índice composto `ix_historicos_execucao_aluno_data` em `historicos_execucao (aluno_id, data_execucao)` para as consultas de evolução por período; o downgrade apenas o remove. A migração inicial `2b58ed61c57b` cria as tabelas-base (ADR-019), então `alembic upgrade head` funciona em banco vazio. **`alembic upgrade head` não roda em SQLite** (`e4444f75bdc7` usa `ALTER ADD CONSTRAINT`; TD-39): a suíte de migrações só executa com `TEST_POSTGRES_URL`. As três migrações das Fases 3-5 (`c2d3e4f5a6b7`, `d3e4f5a6b7c8`, `e4f5a6b7c8d9`) são escritas à mão, só adicionam colunas/tabelas nullable (ou tornam colunas nullable) e dão nome explícito às constraints (`*_fkey`) usadas no `downgrade`. O downgrade de `e4f5a6b7c8d9` preenche `0`/`''` nos NULLs antes de voltar a `NOT NULL`. `f5a6b7c8d9e0` cria o índice único parcial `uq_sessoes_treino_aberta` em `sessoes_treino (aluno_id, treino_id) WHERE finalizada_em IS NULL` (ADR-029).
+Head atual: `c8d9e0f1a2b3` (índices únicos de ordem; antes dele `b7c8d9e0f1a2`, gestão da academia; 19 revisões, cadeia linear; `test_migracoes.py` confere uma única head). `a6b7c8d9e0f1` (escrita à mão) só cria o índice composto `ix_historicos_execucao_aluno_data` em `historicos_execucao (aluno_id, data_execucao)` para as consultas de evolução por período; o downgrade apenas o remove. A migração inicial `2b58ed61c57b` cria as tabelas-base (ADR-019), então `alembic upgrade head` funciona em banco vazio. **`alembic upgrade head` não roda em SQLite** (`e4444f75bdc7` usa `ALTER ADD CONSTRAINT`): a suíte de migrações só executa com `TEST_POSTGRES_URL`. As três migrações de vigência, sessões e avaliações (`c2d3e4f5a6b7`, `d3e4f5a6b7c8`, `e4f5a6b7c8d9`) são escritas à mão, só adicionam colunas/tabelas nullable (ou tornam colunas nullable) e dão nome explícito às constraints (`*_fkey`) usadas no `downgrade`. O downgrade de `e4f5a6b7c8d9` preenche `0`/`''` nos NULLs antes de voltar a `NOT NULL`. `f5a6b7c8d9e0` cria o índice único parcial `uq_sessoes_treino_aberta` em `sessoes_treino (aluno_id, treino_id) WHERE finalizada_em IS NULL` (ADR-029).
 
 ### Migração `b7c8d9e0f1a2` — gestão da academia
 
-Migração única da expansão de gestão, escrita e revisada à mão ([[Contrato-Gestao]], seção "Banco"). **Só adiciona**: colunas novas (nulas ou com `server_default`), tabelas, índices e a linha `id = 1` de `configuracao_academia`; a única relaxação é `treino.dia_semana` passar a aceitar `NULL`. O downgrade desfaz tudo, na ordem inversa.
+Migração única da expansão de gestão, escrita e revisada à mão. **Só adiciona**: colunas novas (nulas ou com `server_default`), tabelas, índices e a linha `id = 1` de `configuracao_academia`; a única relaxação é `treino.dia_semana` passar a aceitar `NULL`. O downgrade desfaz tudo, na ordem inversa.
 
 | Tabela | Colunas novas | Valor para quem já existia |
 |---|---|---|
@@ -312,7 +312,7 @@ Tabelas novas e índices:
 | `auditoria` | `ix_auditoria_data_hora`; `ix_auditoria_user_id`; `ix_auditoria_entidade (entidade, entidade_id)` |
 | `fichas_versoes` | único `uq_fichas_versoes_ficha_numero (ficha_id, numero)` |
 
-Dados que já existiam não ganham datas inventadas: `users.criado_em` fica nulo e aparece como "sem data" nos gráficos. Como a migração usa `batch_alter_table` e constraints nomeadas, ela roda em PostgreSQL; em SQLite a cadeia completa continua sem suporte (TD-39), e a cadeia completa (`test_migracoes.py`) roda com `TEST_POSTGRES_URL`, e `test_migracao_gestao.py` aplica só esta revisão sobre o schema anterior em SQLite, sem servidor.
+Dados que já existiam não ganham datas inventadas: `users.criado_em` fica nulo e aparece como "sem data" nos gráficos. Como a migração usa `batch_alter_table` e constraints nomeadas, ela roda em PostgreSQL; em SQLite a cadeia completa continua sem suporte: ela (`test_migracoes.py`) roda com `TEST_POSTGRES_URL`, e `test_migracao_gestao.py` aplica só esta revisão sobre o schema anterior em SQLite, sem servidor.
 
 ```mermaid
 flowchart LR
@@ -335,9 +335,9 @@ flowchart LR
     Q --> R[b7c8d9e0f1a2<br/>gestão: papéis, matrícula, pagamento, acesso, auditoria, versões de ficha]
 ```
 
-## ⚠️ Diagnóstico de dados — bug de IDs (corrigido na Fase 0)
+## ⚠️ Diagnóstico de dados — bug de IDs (já corrigido)
 
-Até a Fase 0, o backend gravava e comparava **`users.id`** onde deveria usar **`professores.id`/`alunos.id`**: em `fichas.professor_id` (ao criar ficha), em `historicos_execucao.aluno_id` (ao registrar execução) e nas checagens de posse. O código foi corrigido, mas **dados antigos não foram alterados**. Rode no seu banco antes de usar a versão nova:
+Em versões antigas, o backend gravava e comparava **`users.id`** onde deveria usar **`professores.id`/`alunos.id`**: em `fichas.professor_id` (ao criar ficha), em `historicos_execucao.aluno_id` (ao registrar execução) e nas checagens de posse. O código foi corrigido, mas **dados antigos não foram alterados**. Rode no seu banco antes de usar a versão nova:
 
 ```sql
 -- Fichas cujo professor_id é, na verdade, um users.id
@@ -362,4 +362,4 @@ SELECT 'aluno', count(*) FROM alunos WHERE id <> user_id;
 
 Se as consultas retornarem linhas, a correção dos dados deve ser decidida caso a caso (ver [[Decisions#ADR-010 Correção do bug de IDs sem migração de dados]]).
 
-Observação: `222f16e3ce67`, `7bb72965c3b5`, `e4444f75bdc7` e `81d766226503` adicionam colunas `NOT NULL` **sem `server_default`** — falham em bancos que já tenham linhas nessas tabelas. Num banco novo funcionam. Não editar migrações já aplicadas; ver [[Technical-Debt#Banco]].
+Observação: `222f16e3ce67`, `7bb72965c3b5`, `e4444f75bdc7` e `81d766226503` adicionam colunas `NOT NULL` **sem `server_default`** — falham em bancos que já tenham linhas nessas tabelas. Num banco novo funcionam. Não editar migrações já aplicadas.

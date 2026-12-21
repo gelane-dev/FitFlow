@@ -5,14 +5,14 @@ atualizado: 2026-11-10
 
 # API
 
-Voltar: [[Home]] · Relacionados: [[Architecture]] · [[Database]]
+Relacionados: [[Architecture]] · [[Database]]
 
 Base local: `http://localhost:8000` · Swagger em `/docs`. Autenticação: header `Authorization: Bearer <token>` (JWT, expira em `JWT_EXPIRA_MINUTOS`, padrão 30; token expirado ou inválido → 401) **ou**, na web, o cookie `HttpOnly` `fitflow_sessao` gravado por `POST /login` (ADR-034). Requisição autenticada só pelo cookie que não seja `GET`/`HEAD`/`OPTIONS` precisa do header `X-FitFlow-Client: web`, senão 403 `Requisição sem cabeçalho de origem`. Conta desativada → 401 `Conta desativada` em qualquer rota autenticada.
 
 Legenda **Perfil**: 🌐 público · 🔑 qualquer usuário logado · 👨‍🏫 professor · 🧑‍🎓 aluno · 🛡️ admin · 🧾 recepção (ver a seção de gestão). Onde a tabela diz "professor" para rotas de aluno, o **admin também passa** (vê todos) e o professor só alcança os alunos **vinculados** a ele (aluno não vinculado → 404 `Aluno não encontrado`, ADR-033).
 Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — não usado pelo app (rotas de administração, legado ou substituídas por `/sessoes`).
 
-> **Conferência (10/11/2026):** as operações `@router.get/post/put/delete` de `backend/app/routers/*.py` (`grep -rhoE '^@router\.(get|post|put|delete)\("[^"]+"' backend/app/routers | sort -u`) são **117** (método + path distintos) e estão todas nas tabelas abaixo, com o mesmo método e path. Ao criar uma rota, rode o mesmo `grep` e confira esta página.
+> **Conferência:** as operações `@router.get/post/put/delete` de `backend/app/routers/*.py` (`grep -rhoE '^@router\.(get|post|put|delete)\("[^"]+"' backend/app/routers | sort -u`) estão nas tabelas abaixo, com o mesmo método e path. Ao criar uma rota, rode o mesmo `grep` e confira esta página.
 
 ## Auth — `routers/auth.py`
 
@@ -68,7 +68,7 @@ Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — nã
 | POST | `/ficha` | 👨‍🏫 (aluno vinculado) | Cria ficha `{aluno_id, nome, data_inicio?, data_fim?, objetivo?, status?}` (`status` `rascunho\|publicada`, padrão `publicada`; publicada já cria a versão 1; `data_inicio` padrão = hoje em `APP_TIMEZONE`); `data_fim < data_inicio` → 400 `A data final deve ser posterior à data inicial`. Resposta traz `data_inicio`, `data_fim`, `vigente` | ✅ |
 | GET | `/ficha?aluno_id&status` | 👨‍🏫 🛡️ | Fichas ativas do professor (admin: de todos; `status=rascunho\|publicada` filtra; com `aluno_nome`, `data_inicio`, `data_fim`, `vigente` e `total_treinos` = treinos ativos, por agregação SQL única); `aluno_id` filtra por aluno. Itens trazem também `status`, `objetivo` e `atualizado_em` | ✅ |
 | GET | `/ficha/professor/{id}` | 👨‍🏫 dono | Resumo da ficha (mesma resposta de `GET /ficha`, com vigência e `total_treinos`; o `POST /ficha` devolve `total_treinos: 0`) | ✅ |
-| PUT | `/ficha/{id}` | 👨‍🏫 dono | Atualiza `{nome, data_inicio?, data_fim?}`; datas omitidas não mudam (`data_fim: null` remove o limite); mesma validação 400 do POST. Resposta traz a vigência. **Ficha publicada**: a alteração vale na hora para o aluno (o montador do app envia PUT/DELETE/POST em sequência, sem transação; "Publicar" só registra uma versão) | ✅ |
+| PUT | `/ficha/{id}` | 👨‍🏫 dono | Atualiza `{nome, data_inicio?, data_fim?}`; datas omitidas não mudam (`data_fim: null` remove o limite); mesma validação 400 do POST. Resposta traz a vigência. **Ficha publicada**: a alteração vale na hora para o aluno (o montador do app salva a ficha inteira por `PUT /ficha/{id}/completa`, numa única transação; "Publicar" só registra uma versão) | ✅ |
 | DELETE | `/ficha/{id}` | 👨‍🏫 dono | Exclusão lógica em cascata (treinos e itens) | ✅ |
 | POST | `/ficha/itens` | 👨‍🏫 dono · 🛡️ | Adiciona exercício a um treino `{..., observacao?}`; 409 se exercício repetido ou ordem ocupada | ✅ |
 | GET | `/ficha/itens/treino/{treino_id}` | 👨‍🏫 dono | Itens do treino com dados do exercício | ✅ |
@@ -77,7 +77,7 @@ Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — nã
 | DELETE | `/ficha/item/{id}` | 👨‍🏫 dono | Apaga (ou desativa se houver histórico) | ✅ |
 | GET | `/ficha/aluno` | 🧑‍🎓 | Fichas ativas e **publicadas** do aluno com `professor_nome` (string ou `null`), `data_inicio`, `data_fim`, `vigente`; vigentes primeiro, depois `data_criacao` desc; **200 + `[]` se nenhuma** | ✅ |
 | GET | `/ficha/{id}/completa` | 👨‍🏫 dono · 🛡️ | Ficha completa (treinos e itens ativos, mesmo formato de `GET /ficha/{id}`) para o editor web do professor; 403 `Você não tem permissão para visualizar esta ficha` | ✅ |
-| PUT | `/ficha/{id}/completa` | 👨‍🏫 dono · 🛡️ | Salva a ficha inteira numa **única transação** (TD-67). Corpo: `{nome, objetivo?, data_inicio?, data_fim?, treinos: [{id?, nome, dia_semana?, ordem, itens: [{id?, exercicio_id, series, repeticoes, carga, descanso, ordem, observacao?}]}]}`. Com `id` atualiza; sem `id` cria; o que não vier é removido (exclusão lógica; item sem execução é apagado, como em `DELETE /ficha/item/{id}`). Devolve o mesmo formato de `GET /ficha/{id}/completa`. Não muda `status` nem cria versão (publicar segue em `POST /ficha/{id}/publicar`). Grava uma única auditoria `ficha.editar` com o resumo. Qualquer erro desfaz tudo. Erros: 403 `Você não tem permissão para alterar esta ficha de treino`; 404 `Ficha não encontrada` / `Treino não encontrado` / `Item da ficha não encontrado` (id que não pertence à ficha ou ao treino informado) / `Exercicio não encontrado`; 400 `A data final deve ser posterior à data inicial`; 409 `Já existe um treino com esta ordem nesta ficha` / `Já existe um exercício com esta ordem neste treino`; 422 ids repetidos no corpo | ✅ |
+| PUT | `/ficha/{id}/completa` | 👨‍🏫 dono · 🛡️ | Salva a ficha inteira numa **única transação**. Corpo: `{nome, objetivo?, data_inicio?, data_fim?, treinos: [{id?, nome, dia_semana?, ordem, itens: [{id?, exercicio_id, series, repeticoes, carga, descanso, ordem, observacao?}]}]}`. Com `id` atualiza; sem `id` cria; o que não vier é removido (exclusão lógica; item sem execução é apagado, como em `DELETE /ficha/item/{id}`). Devolve o mesmo formato de `GET /ficha/{id}/completa`. Não muda `status` nem cria versão (publicar segue em `POST /ficha/{id}/publicar`). Grava uma única auditoria `ficha.editar` com o resumo. Qualquer erro desfaz tudo. Erros: 403 `Você não tem permissão para alterar esta ficha de treino`; 404 `Ficha não encontrada` / `Treino não encontrado` / `Item da ficha não encontrado` (id que não pertence à ficha ou ao treino informado) / `Exercicio não encontrado`; 400 `A data final deve ser posterior à data inicial`; 409 `Já existe um treino com esta ordem nesta ficha` / `Já existe um exercício com esta ordem neste treino`; 422 ids repetidos no corpo | ✅ |
 | POST | `/ficha/{id}/publicar` | 👨‍🏫 dono · 🛡️ | `status=publicada` e nova versão numerada (`último + 1`, com cópia JSON da ficha) → `{numero, publicada_em, publicada_por{id,nome,tipo}}`. Publicar de novo cria outra versão ("salvar alterações" vira histórico) | ✅ |
 | GET | `/ficha/{id}/versoes` | 👨‍🏫 dono · 🛡️ | Lista de versões `{numero, publicada_em, publicada_por}` | ✅ |
 | GET | `/ficha/{id}/versoes/{numero}` | 👨‍🏫 dono · 🛡️ | Conteúdo da versão (formato de `FichaCompletaResposta`); 404 se não existe | ✅ |
@@ -143,7 +143,7 @@ Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — nã
 | PUT | `/avaliacoes/{id}` | 👨‍🏫 autor | Substitui todos os campos; 404 `Avaliação não encontrada`; 403 `Você não tem permissão para alterar esta avaliação` (também para avaliações legadas sem `professor_id`) | ✅ |
 | DELETE | `/avaliacoes/{id}` | 👨‍🏫 autor | Exclusão **física**; `{mensagem}`; 403 `Você não tem permissão para excluir esta avaliação` | ✅ |
 
-## Mudanças de contrato na Fase 0
+## Mudanças de contrato: ids de perfil
 
 | Situação | Antes | Depois |
 |---|---|---|
@@ -152,7 +152,7 @@ Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — nã
 | `GET /treino/hoje/{ficha_id}` | 500 sempre | funciona |
 | Posse de ficha/histórico | comparava `users.id` | compara `professores.id` / `alunos.id` (ver [[Database]]) |
 
-## Mudanças de contrato na Fase 1/2
+## Mudanças de contrato: autenticação e perfil
 
 | Situação | Antes | Depois |
 |---|---|---|
@@ -162,9 +162,9 @@ Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — nã
 | `GET /perfil/foto` | sempre arquivo | 307 para a URL; arquivo só para foto local legada |
 | "Treino de hoje" e `data_criacao` da ficha | hora do servidor | hora de `APP_TIMEZONE` |
 
-## Mudanças de contrato nas Fases 3 a 5
+## Mudanças de contrato: sessões, vigência e evolução
 
-Fonte: [[Contrato-Fases-3-5]]. Todas aditivas, exceto as listas vazias.
+Todas aditivas, exceto as listas vazias.
 
 | Situação | Antes | Depois |
 |---|---|---|
@@ -178,7 +178,7 @@ Fonte: [[Contrato-Fases-3-5]]. Todas aditivas, exceto as listas vazias.
 
 ## Mudanças de contrato na gestão da academia
 
-Fonte: [[Contrato-Gestao]]. Aditivas, exceto o escopo do professor (intencional, ADR-033).
+Aditivas, exceto o escopo do professor (intencional, ADR-033).
 
 | Situação | Antes | Depois |
 |---|---|---|
@@ -206,7 +206,7 @@ Admin inicial: `python -m app.scripts.criar_admin --email X [--senha Y]` (dentro
 
 ## Gestão da academia — `routers/gestao_alunos.py`, `equipe.py`, `planos.py`, `matriculas.py`, `pagamentos.py`, `acessos.py`, `paineis.py`, `auditoria.py`, `configuracao.py`
 
-Fonte da verdade: [[Contrato-Gestao]]. Perfis: 🛡️ admin · 🧾 recepção (`users.tipo="recepcao"`) · 🧾\* recepção com a permissão indicada (admin sempre passa) · 🧾 sem token → 401; professor/aluno → 403 `Acesso não permitido para este perfil`; recepção sem a permissão → 403 `Permissão insuficiente`.
+Perfis: 🛡️ admin · 🧾 recepção (`users.tipo="recepcao"`) · 🧾\* recepção com a permissão indicada (admin sempre passa) · 🧾 sem token → 401; professor/aluno → 403 `Acesso não permitido para este perfil`; recepção sem a permissão → 403 `Permissão insuficiente`.
 
 **Convenções desta seção**
 - Paginação: `?pagina=1&por_pagina=20` (`por_pagina` 1–100, senão 422) → `{itens, total, pagina, por_pagina}`.
@@ -240,7 +240,7 @@ Fonte da verdade: [[Contrato-Gestao]]. Perfis: 🛡️ admin · 🧾 recepção 
 | PUT | `/admin/professores/{id}` | 🛡️ | `nome, telefone, email`; 400 `E-mail já cadastrado` |
 | PUT | `/admin/professores/{id}/status` | 🛡️ | `{ativo}`; não desvincula alunos |
 | POST | `/admin/professores/{id}/transferir-alunos` | 🛡️ | `{destino_professor_id\|null, aluno_ids?}` → `{transferidos}`; as fichas ativas dos alunos acompanham o destino (ADR-038; auditoria com `origem_professor_id`, `destino_professor_id`, `aluno_ids`, `fichas_transferidas`). 422 `Destino deve ser diferente da origem` / `Professor inativo` / `Aluno não pertence ao professor de origem` |
-| GET · POST | `/admin/recepcionistas` | 🛡️ | POST: `email, senha(≥6), nome, telefone, permissoes?` (padrão do contrato; permissão inválida → 422). Item: `id, user_id (id da conta, para filtrar /admin/auditoria), nome, email, telefone, ativo, permissoes, criado_em` |
+| GET · POST | `/admin/recepcionistas` | 🛡️ | POST: `email, senha(≥6), nome, telefone, permissoes?` (com um conjunto padrão; permissão inválida → 422). Item: `id, user_id (id da conta, para filtrar /admin/auditoria), nome, email, telefone, ativo, permissoes, criado_em` |
 | GET · PUT | `/admin/recepcionistas/{id}` | 🛡️ | GET inclui `atividade`; PUT `nome, telefone, email` |
 | PUT | `/admin/recepcionistas/{id}/status` · `/permissoes` | 🛡️ | `{ativo}` · `{permissoes:[...]}` (vale na próxima requisição) |
 | GET | `/planos` | 🛡️ 🧾 | Admin: todos (filtro `ativo`); recepção: só ativos. Cada plano com `total_alunos` (matrículas ativas) |
@@ -290,10 +290,10 @@ Motivos de bloqueio: `conta_desativada`, `cadastro_pendente` (qualquer status �
 ## Convenções e inconsistências conhecidas
 
 - Erros: `{"detail": "<mensagem em português>"}`. 401 token inválido/expirado, usuário removido ou conta desativada; 403 perfil errado, sem permissão (`Permissão insuficiente`) ou não é dono; 404 inexistente/inativo; 409 conflito de ordem/duplicado.
-- Listas vazias retornam `200 + []` (ADR-014; antes das Fases 3-5 algumas retornavam 404). Ficha inexistente ou de outro aluno continua 404.
+- Listas vazias retornam `200 + []` (ADR-014; em versões anteriores algumas retornavam 404). Ficha inexistente ou de outro aluno continua 404.
 - Campos numéricos fora da faixa (avaliação, série, esforço) → 422 (validação do Pydantic).
 - Nomes de rota misturam singular (`/ficha`, `/treino`) e plural (`/exercicios`, `/alunos`).
 
-## Formato de datas e horas (FX-C, adendo ao ADR-016)
+## Formato de datas e horas (adendo ao ADR-016)
 
 Todo campo `datetime` de resposta (`data_criacao`, `data_execucao`, `data_avaliacao`, `iniciada_em`, `finalizada_em`, `ultima_data`) é serializado em ISO 8601 **com o offset de `APP_TIMEZONE`**, por exemplo `2026-10-31T10:00:00-03:00`. Antes saía sem offset (`2026-10-31T10:00:00`). É o mesmo instante; só o formato mudou. Campos `date` (`2026-10-31`) não mudam. Nas entradas, datas com ou sem fuso continuam aceitas (com fuso são convertidas para `APP_TIMEZONE`).

@@ -15,3 +15,14 @@ docs/.obsidian/workspace*.json
 frontend/android/
 frontend/ios/
 *.apk
+
+# Documentos de planejamento e acompanhamento: ficam só na máquina local
+docs/Home.md
+docs/Roadmap.md
+docs/Backlog.md
+docs/Technical-Debt.md
+docs/Tasks.md
+docs/Relatorio-Final.md
+docs/Agents.md
+docs/contracts/
+docs/reviews/

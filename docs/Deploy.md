@@ -5,10 +5,10 @@ atualizado: 2026-12-20
 
 # Deploy: API na nuvem + APK Android
 
-Voltar: [[Home]] · Decisão: [[Decisions#ADR-039 Deploy: Render + Neon e APK]]
+Decisão: [[Decisions#ADR-039 Deploy: Render + Neon e APK]]
 
 Tudo no plano gratuito: API no **Render**, PostgreSQL no **Neon**, mídia no **Cloudinary** (opcional) e
-o APK gerado pelo **EAS Build** (nuvem da Expo) ou no próprio PC. O deploy sobe a API com o banco
+o APK gerado pelo **EAS Build** (nuvem da Expo) ou localmente. O deploy sobe a API com o banco
 **vazio**: nenhum dado fictício é criado. O único usuário inicial é o admin (passo 3).
 
 ## 1. Banco (Neon), uma vez
@@ -31,9 +31,9 @@ Variáveis definidas no `render.yaml`: `APP_TIMEZONE=America/Sao_Paulo`, `JWT_EX
 `CORS_ORIGINS=*` (o APK usa `Bearer`; se publicar o app web, troque pela origem exata),
 `COOKIE_SECURE=true`, `COOKIE_SAMESITE=lax`.
 
-## 3. Admin inicial, uma vez (do seu PC)
+## 3. Admin inicial, uma vez (localmente)
 
-O plano grátis do Render não tem terminal, então o admin é criado do PC apontando para o Neon.
+O plano grátis do Render não tem terminal, então o admin é criado localmente, apontando para o Neon.
 Dentro de `backend/`, com o venv ativo:
 
 ```powershell
@@ -81,17 +81,17 @@ $env:EXPO_PUBLIC_API_URL = "https://fitflow-api.onrender.com"
 npx expo prebuild --platform android --no-install   # gera frontend/android (ignorado no git)
 git checkout -- package.json                         # o prebuild troca os scripts android/ios
 
-# Copie para um caminho curto e SEM espaços (o CMake falha com o caminho do projeto).
+# Copie para um caminho curto sem espaços, ex.: C:\build (o CMake falha com caminhos longos ou com espaços).
 # Não use `subst`: o codegen mistura os dois caminhos e falha ("different roots").
-robocopy . C:\ffb\frontend /E /MT:16 /XD android\build android\app\build android\.gradle .expo
+robocopy . C:\build\frontend /E /MT:16 /XD android\build android\app\build android\.gradle .expo
 
 $env:JAVA_HOME = "C:\caminho\do\jdk-17"
 $env:NODE_ENV = "production"
-cd C:\ffb\frontend\android
+cd C:\build\frontend\android
 .\gradlew.bat assembleRelease
 ```
 
-Saída: `C:\ffb\frontend\android\app\build\outputs\apk\release\app-release.apk`. Para um APK menor,
+Saída: `C:\build\frontend\android\app\build\outputs\apk\release\app-release.apk`. Para um APK menor,
 limite `reactNativeArchitectures=armeabi-v7a,arm64-v8a` em `android/gradle.properties`. O APK local
 é assinado com a chave de debug: serve para instalar direto, não para a Play Store.
 

@@ -3,11 +3,9 @@ tags: [fitflow, design]
 atualizado: 2026-10-31
 ---
 
-# Brief de UI/UX do FitFlow (Team Fitness) — decidido pelo arquiteto
+# Design System
 
-Pedido do usuário: "a UI e a UX estão muito ruins. A única coisa que eu quero manter é a temática de cores, porque a academia é assim; pode fazer outras alterações. Quero uma barra de navegação na parte de baixo da tela para navegar pelo aplicativo. Quero algo bem com cara de aplicativo, tipo Strava, Nike Run ou algum aplicativo com aparência premium."
-
-## Identidade (manter)
+## Identidade
 Preto + amarelo/dourado da academia (#FECF2B), com a fonte Orbitron e o logo em assets/images/branding.
 
 ## Tokens (src/theme/)
@@ -23,7 +21,7 @@ Cores:
 - texto #FFFFFF;
 - textoSecundario #A1A1AA;
 - textoTerciario #8A8A93 (contraste ≥ 4,5:1 sobre fundo, superficie e superficieElevada; era #6B6B73, ~3,7:1);
-- textoPlaceholder #5C5C65: dica de campo vazio (placeholder), propositalmente mais apagada que o texto digitado; os campos de item do treino vêm preenchidos com padrões (FX-C P-C);
+- textoPlaceholder #5C5C65: dica de campo vazio (placeholder), propositalmente mais apagada que o texto digitado; os campos de item do treino vêm preenchidos com padrões;
 - sucesso #3DDC84;
 - perigo #FF5A5F;
 - aviso #FFB020;
@@ -31,7 +29,7 @@ Cores:
 Hoje há cores fixas espalhadas pelo código (#111111, #AAAAAA, #888, #1A1A1A...): todas passam a usar os tokens.
 
 Tipografia:
-- display: Orbitron. **Só para títulos de tela e a marca.** Todos os NÚMEROS (estatísticas, cronômetro, cargas, séries, gráficos) usam a fonte do sistema em peso 800 com `fontVariant: ['tabular-nums']`: token `tipografia.numero` (o zero do Orbitron parecia um ícone de "proibido"; QA I-01/P-17). Uso: `{ ...tipografia.numero, fontSize: 28 }`.
+- display: Orbitron. **Só para títulos de tela e a marca.** Todos os NÚMEROS (estatísticas, cronômetro, cargas, séries, gráficos) usam a fonte do sistema em peso 800 com `fontVariant: ['tabular-nums']`: token `tipografia.numero` (o zero do Orbitron parece um ícone de "proibido"). Uso: `{ ...tipografia.numero, fontSize: 28 }`.
 - O corpo do texto usa a fonte do sistema.
 - Escala: 34 (título de tela) / 28 / 22 / 17 (corpo forte) / 15 (corpo) / 13 (legenda) / 11 (rótulo MAIÚSCULO com letterSpacing 1.2).
 
@@ -89,7 +87,7 @@ Abas do **aluno** (e do admin, que hoje vê a área do aluno):
 
 O login e o cadastro também devem ganhar visual premium: fundo de academia escurecido, logo, campos e botões novos.
 
-## Dependências aprovadas (ADR-031)
+## Dependências (ADR-031)
 Todas são oficiais do Expo e existem no Expo Go do SDK 57. Instale com `npx expo install`:
 - @expo/vector-icons (ícones; hoje só existe como dependência transitiva);
 - expo-linear-gradient (hero e botões em destaque);
@@ -101,7 +99,7 @@ Mantenha o padrão tela → hook → service. A lógica dos hooks e services nã
 
 ---
 
-# API dos componentes (implementada na onda UI-1)
+# API dos componentes
 
 Tudo vive em `frontend/src` e é importado de `@/components/ui` (barrel) ou do arquivo do componente. Tokens: `import { cores, espacamento, raios, tipografia, fonteDisplay, margemTela } from '@/theme'`. **Nunca escreva hexadecimal em tela ou componente**: use `cores.*`.
 
@@ -148,7 +146,7 @@ Como criar telas:
 | `Skeleton` / `SkeletonLista` | `largura?`, `altura?`, `raio?` / `linhas?` | Use no lugar de spinner solto. |
 | `EstadoVazio` | `icone?`, `titulo`, `descricao?`, `acaoRotulo?`, `aoAcionar?` | Ícone grande, frase curta e botão opcional. |
 | `EstadoErro` | `mensagem?`, `aoTentarNovamente?`, `rede?` | Erro da tela inteira, centralizado: ícone de **alerta** (`alert-circle-outline`) e botão "Tentar novamente" centralizado. `rede` troca o ícone pela nuvem sem conexão (use só em erro de rede). `testID="estado-erro"`. |
-| `EstadoErroSecao` | `mensagem`, `aoTentarNovamente?`, `rede?`, `testID?` | Variante **compacta** para o erro de uma seção (a tela continua útil): cartão com ícone, mensagem e botão pequeno "Tentar novamente". Substitui a linha vermelha solta (QA I-05). `testID` padrão `estado-erro-secao`. Importe de `@/components/ui/EstadoErroSecao`. |
+| `EstadoErroSecao` | `mensagem`, `aoTentarNovamente?`, `rede?`, `testID?` | Variante **compacta** para o erro de uma seção (a tela continua útil): cartão com ícone, mensagem e botão pequeno "Tentar novamente". Substitui a linha vermelha solta. `testID` padrão `estado-erro-secao`. Importe de `@/components/ui/EstadoErroSecao`. |
 | `Avatar` | `uri?`, `nome?`, `tamanho` (44) | Sem foto: iniciais em Orbitron. |
 | `Pressionavel` | `onPress`, `escala` (0.97), `haptico` (`'leve'`\|`'media'`\|`'sucesso'`\|`false`), `style`, `disabled` | Base de todo toque: escala + opacidade ao pressionar. |
 | `BarraAbas` | `{...propsDoTabBar} abas: Record<nomeDaRota, { rotulo, icone, iconeAtivo }>` | Use em `<Tabs tabBar={(p) => <BarraAbas {...p} abas={ABAS}/>}>`. `testID` de cada aba: `aba-<Rótulo>`; a barra: `barra-abas`. |
@@ -178,9 +176,9 @@ A aba (`aluno/evolucao/index.tsx`) tem um alternador interno `Treinos | Corpo` (
 
 O seletor de métrica reaproveita `components/aluno/Segmentado` (testIDs `segmento-carga_maxima`, `segmento-repeticoes_maximas`, `segmento-volume`, `segmento-peso`, `segmento-percentual_gordura`, `segmento-massa_muscular`, `segmento-imc`).
 
-## Fundação de interface da gestão (GA-03, `components/ui`)
+## Fundação de interface da gestão (`components/ui`)
 
-Contrato em [[Contrato-Gestao]] (seção Frontend). Tudo usa os tokens de `src/theme` (novo: `cores.primariaSuave`, amarelo translúcido do item ativo) e Ionicons. Exportado por `components/ui/index.ts`.
+Rotas em [[API]] e camadas em [[Architecture]]. Tudo usa os tokens de `src/theme` (novo: `cores.primariaSuave`, amarelo translúcido do item ativo) e Ionicons. Exportado por `components/ui/index.ts`.
 
 | Componente | Props principais | Observações |
 |---|---|---|
@@ -196,7 +194,7 @@ Contrato em [[Contrato-Gestao]] (seção Frontend). Tudo usa os tokens de `src/t
 | `CampoMoeda` | `value` (mascarado), `onChangeValor(texto, decimal\|null)` + props de `CampoTexto` | Máscara de centavos ("1.234,56", prefixo R$). `decimal` = "1234.56" (formato da API). Helpers em `utils/campoMoeda.ts` (`decimalParaCampo` para editar). |
 | `CampoData` | `value` (DD/MM/AAAA), `onChangeData(texto, iso\|null)` + props de `CampoTexto` | Máscara de data; `iso` só quando a data é válida. |
 | `Indicador` | `rotulo`, `valor` (já formatado), `variacao?: {texto, tendencia: alta\|queda\|estavel, favoravel?}`, `icone?`, `carregando?`, `aoPressionar?` | KPI com `tipografia.numero`; variação com seta + texto (cor só reforça). |
-| `SeloSituacao` | `situacao?` (vigente, vencendo, vencida, pendente, desativado, liberado, bloqueado ou texto livre), `info?: InfoSituacao` (de `utils/situacao`: `situacaoAluno(c)`, `statusPagamento(c)`, `statusMatricula(c)`, `resultadoAcesso(c)`...; tem prioridade sobre `situacao`), `rotulo?`, `testID?` | Único selo de situação das áreas de gestão (o antigo `SeloGestao` foi removido, na revisão final da expansão). Cor **e** ícone **e** texto, texto mínimo 12. Desconhecida: neutra, mostra o texto recebido. |
+| `SeloSituacao` | `situacao?` (vigente, vencendo, vencida, pendente, desativado, liberado, bloqueado ou texto livre), `info?: InfoSituacao` (de `utils/situacao`: `situacaoAluno(c)`, `statusPagamento(c)`, `statusMatricula(c)`, `resultadoAcesso(c)`...; tem prioridade sobre `situacao`), `rotulo?`, `testID?` | Único selo de situação das áreas de gestão (não há outro componente de selo para a gestão). Cor **e** ícone **e** texto, texto mínimo 12. Desconhecida: neutra, mostra o texto recebido. |
 | `Etiqueta` | `rotulo`, `icone?`, `destaque?` (amarela) — rótulo somente leitura com o visual do `Chip` | Use dentro de cartões clicáveis: `Chip` é um botão e a web não aceita botão dentro de botão. |
 | `GraficoBarras` | `dados: {rotulo, valor}[]`, `rotulo`, `orientacao?` (`vertical`\|`horizontal`), `formatarValor?`, `altura?`, `mensagemVazio?`, `testID?` | `react-native-svg`, escala "bonita" a partir de zero (`utils/graficoBarras.ts`), valores nas barras, `accessibilityLabel` com o resumo. Negativos viram barra vazia. |
 | `GraficoLinha` | (igual ao de `components/evolucao`) | Reexportado em `components/ui`; os imports antigos continuam valendo. |
@@ -204,7 +202,7 @@ Contrato em [[Contrato-Gestao]] (seção Frontend). Tudo usa os tokens de `src/t
 
 Sessão web (ADR-034): `storage/secureStorage.ts` não guarda token na web; `services/api.ts` usa `withCredentials` e `X-FitFlow-Client: web`; a sessão volta por `GET /perfil`; `sair()` chama `POST /logout`. O mobile segue com SecureStore + Bearer.
 
-## Componentes de gestão (GA-07, `components/gestao`)
+## Componentes de gestão (`components/gestao`)
 
 Compartilhados entre a recepção e o admin. Importe de `@/components/gestao` (barrel). **Regras:** são visuais e não chamam a API; recebem dados e callbacks. As ações dependem de `permissoes: readonly PermissaoRecepcao[]`: a recepção passa as de `GET /perfil/recepcao` (hook `useRecepcaoPermissoes().permissoes`) e o **admin passa `PERMISSOES_RECEPCAO` (todas)**. Esconder a ação é conforto; o backend continua decidindo (403 mostra a mensagem do servidor). Cores só por `cores.*` e `utils/situacao.ts`.
 
@@ -224,12 +222,12 @@ Compartilhados entre a recepção e o admin. Importe de `@/components/gestao` (b
 | `PainelEntrada` | `verificacao: AcessoVerificacao\|null`, `carregando?`, `erro?`, `aoTentarNovamente?`, `permissoes`, `registro?`, `registrando?`, `erroRegistro?`, `aoRegistrar(forcar)`, `aoProximo?` | Resultado grande LIBERADO/BLOQUEADO (cor + ícone + texto), foto, plano, vencimento, pendências, motivos e últimas entradas. "Registrar" exige `registrar_acesso`; "Liberar mesmo assim" exige `liberar_acesso_manual` e confirmação. testIDs `entrada-liberado`, `entrada-bloqueado`, `entrada-registrar`, `entrada-liberar-mesmo-assim`, `entrada-registro`, `entrada-proximo`, `entrada-motivos`. |
 | `HistoricoEntradas` | `acessos`, `carregando?`, `erro?`, `aoTentarNovamente?`, `mostrarAluno?`, `mostrarData?`, `textoVazio?` | Hora, resultado, motivos e marca "Liberação manual". |
 
-Hooks (um só par genérico, na revisão final da expansão): `useGestaoConsulta(buscar|null, mensagemPadrao, deps)` (carregamento/erro com **descarte de resposta antiga**; `useAdminRecurso` é só um atalho com `chave` em texto) e `useGestaoAcao()` (`{processando, executar(operacao, padraoErro) → {ok, valor}|{ok:false, erro}}`; `useAdminAcao` é o mesmo hook; use o `erro` do resultado, nunca o estado do hook, para mostrar a falha na hora), `useGestaoCriarAluno()` (cadastro de aluno, admin e recepção), `useAdminProfessoresAtivos()`, `useGestaoPlanos`, `useGestaoAprovacao(aoConcluir)` (aprovar/recusar com confirmação), `useGestaoAcoesFinanceiras(aoConcluir)` (executa o que os diálogos devolvem), `useRecepcaoPermissoes` (contexto de `GET /perfil/recepcao`, montado em `(recepcao)/_layout.tsx`) e, só da recepção, `useRecepcaoPainel|Entrada|Alunos|AlunoDetalhe|Pagamentos|Comprovante`.
+Hooks (um só par genérico): `useGestaoConsulta(buscar|null, mensagemPadrao, deps)` (carregamento/erro com **descarte de resposta antiga**; `useAdminRecurso` é só um atalho com `chave` em texto) e `useGestaoAcao()` (`{processando, executar(operacao, padraoErro) → {ok, valor}|{ok:false, erro}}`; `useAdminAcao` é o mesmo hook; use o `erro` do resultado, nunca o estado do hook, para mostrar a falha na hora), `useGestaoCriarAluno()` (cadastro de aluno, admin e recepção), `useAdminProfessoresAtivos()`, `useGestaoPlanos`, `useGestaoAprovacao(aoConcluir)` (aprovar/recusar com confirmação), `useGestaoAcoesFinanceiras(aoConcluir)` (executa o que os diálogos devolvem), `useRecepcaoPermissoes` (contexto de `GET /perfil/recepcao`, montado em `(recepcao)/_layout.tsx`) e, só da recepção, `useRecepcaoPainel|Entrada|Alunos|AlunoDetalhe|Pagamentos|Comprovante`.
 
 ## testIDs e textos que o E2E usa
 `aba-Início|Alunos|Fichas|Exercícios|Treinos|Histórico|Evolução|Perfil`, `barra-abas`, `botao-voltar`, `botao-sair`, `botao-comecar-treino` (hero do Início; abre a prévia), `botao-iniciar-treino` (prévia → execução), `botao-treinar-de-novo`, `dialogo-alerta` (os alertas agora são o modal do app, não `window.alert`), e os textos de login/cadastro (`ENTRAR`, `CADASTRAR`, `Cadastre-se`, placeholders). Mantenha-os ao redesenhar.
 
-## Professor web (GA-08, `components/professor`)
+## Professor web (`components/professor`)
 
 Visão do professor para a web e o celular. Tudo usa tokens e `components/ui`; as regras de negócio estão em `utils/montadorFicha.ts` (puras) e nos hooks `useMontadorFicha`, `useProfessorBiblioteca`, `useProfessorVersoes`, `useProfessorFrequencia`, `useProfessorDashboard`, `useProfessorFichaAcoes`, `useProfessorId` (id do professor guardado **por usuário logado**, sem vazar entre contas) e `useAvisoSaidaSemSalvar`.
 
@@ -244,8 +242,4 @@ Visão do professor para a web e o celular. Tudo usa tokens e `components/ui`; a
 | `VisualizacaoVersao` | `/fichas/[id]/versoes`: conteúdo somente leitura de uma versão | |
 | `SecaoFrequenciaProfessor` / `SecaoMedidasProfessor` | detalhe do aluno: frequência (`GraficoBarras`) e uma circunferência por `GraficoLinha` | |
 
-Sincronização do montador (`calcularPlano`): ficha (POST/PUT) → remoções (`DELETE /treino`, `DELETE /ficha/item`) → por divisão `POST/PUT /treino` → itens novos `POST /ficha/itens`, editados `PUT /ficha/item/{id}` e só-reordenados `PUT /treino/{id}/itens/ordem`; ordem = posição + 1. Se falhar no meio, os ids já criados ficam no estado e a digitação é preservada.
-
-
-## Nota sobre salvar ficha publicada
-O montador aplica o diff em sequência (PUT/DELETE/POST), sem endpoint transacional. Em ficha **publicada** a edição vale na hora (o aluno vê as alterações assim que cada chamada termina) e "Publicar" só registra uma versão no histórico. O aviso após "Salvar alterações" diz isso. Dívida: um `PUT /ficha/{id}/completa` transacional eliminaria a janela de ficha pela metade (ver Technical-Debt.md, TD-67).
+Salvamento do montador: a ficha inteira vai numa única chamada transacional, `PUT /ficha/{id}/completa` (`payloadFichaCompleta`); ordem = posição na lista. Se falhar, nada é gravado e a digitação é preservada. Ficha nova cria primeiro o rascunho vazio e guarda o id para não duplicá-lo numa nova tentativa. Em ficha **publicada**, a edição salva vale na hora para o aluno e "Publicar" registra uma versão no histórico (ver [[API]]).

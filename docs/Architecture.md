@@ -5,7 +5,7 @@ atualizado: 2026-11-10
 
 # Arquitetura
 
-Voltar: [[Home]] · Relacionados: [[Database]] · [[API]] · [[Decisions]] · [[Technical-Debt]] · [[Contrato-Gestao]]
+Relacionados: [[Database]] · [[API]] · [[Decisions]]
 
 ## Stack real
 
@@ -56,7 +56,7 @@ flowchart LR
 
 | Pasta | Responsabilidade |
 |---|---|
-| `app/main.py` | Cria o `FastAPI`, CORS, registra routers. (Antes da Fase 0 ficava em `routers/main.py`, mantido como alias.) |
+| `app/main.py` | Cria o `FastAPI`, CORS, registra routers. (Antes ficava em `routers/main.py`, mantido como alias.) |
 | `app/core/config.py` | Leitura única das variáveis de ambiente (`obter_obrigatoria`, `SQL_ECHO`, `JWT_EXPIRA_MINUTOS`, `CORS_ORIGINS`, `APP_TIMEZONE`, `COOKIE_SECURE`, `COOKIE_SAMESITE`; `SameSite=none` sem `Secure` impede a inicialização) |
 | `app/core/tempo.py` | `agora()`, `hoje()` no fuso `APP_TIMEZONE` e `para_naive_local()` (datas com fuso → horário local sem fuso) |
 | `app/core/validacao.py` | `normalizar_cpf` (só dígitos, 11, com dígitos verificadores) |
@@ -67,7 +67,7 @@ flowchart LR
 | `app/routers/` | Endpoints por domínio: `auth`, `usuarios`, `admin`, `exercicios`, `fichas`, `treino`, `historico`, `sessoes`, `evolucao`, `avaliacoes` e, da gestão da academia, `gestao_alunos`, `equipe`, `planos`, `matriculas`, `pagamentos`, `acessos`, `paineis`, `professor_web`, `auditoria`, `configuracao` — ver [[API]]. `routers/main.py` é só um alias de `app.main` |
 | `app/services/` | Regras reutilizadas pelos routers (ver tabela abaixo) |
 | `app/scripts/criar_admin.py` | `python -m app.scripts.criar_admin --email X [--senha Y]` (ADR-017) |
-| `alembic/` | 19 migrações; head `c8d9e0f1a2b3` (índices únicos de ordem, TD-23; [[Database]]) |
+| `alembic/` | 19 migrações; head `c8d9e0f1a2b3` (índices únicos de ordem; [[Database]]) |
 | `tests/` | pytest: 570 testes (+1 pulado em SQLite) em 34 arquivos ([[Testing]]) |
 
 Serviços (`backend/app/services/`):
@@ -152,7 +152,7 @@ Rotas (guarda em `src/app/_layout.tsx` com `Stack.Protected`, ver [[Decisions#AD
 ```
 
 Pontos de atenção:
-- `rotaInicialDoPerfil` (`utils/rotas.ts`): `admin → /admin`, `recepcao → /recepcao`, `professor → /painel`, `aluno → /aluno`. O admin tem grupo próprio e **não entra mais em `(aluno)`** (resolve o TD-50).
+- `rotaInicialDoPerfil` (`utils/rotas.ts`): `admin → /admin`, `recepcao → /recepcao`, `professor → /painel`, `aluno → /aluno`. O admin tem grupo próprio e **não entra mais em `(aluno)`**.
 - Em telas largas (web e tablet, `useLarguraTela().ehLargo`, ≥ 1024 px) a `BarraAbas` vira **sidebar** fixa; abaixo disso, a barra inferior. Tabelas (`TabelaDados`) viram cartões no celular. Detalhes em [[Design-System]].
 - A recepção usa `GET /perfil/recepcao` (`useRecepcaoPermissoes`) só para mostrar ou esconder ações; quem decide é o backend.
 - O professor monta fichas na web em `/fichas/montar` e `/fichas/[id]/montar` (rascunho, publicar, duplicar, versões; ADR-037).
@@ -201,11 +201,11 @@ flowchart TD
     I -- "sair() ou 401" --> E
 ```
 
-Lacunas conhecidas: sem refresh token ([[Backlog]]). O token em `localStorage` na web (TD-40) deixou de existir com o cookie `HttpOnly` (ADR-034). Ver [[Technical-Debt]].
+Lacunas conhecidas: sem refresh token. Na web, o token não fica em `localStorage`: a sessão é o cookie `HttpOnly` (ADR-034).
 
 ## Papéis, permissões e auditoria (gestão da academia)
 
-Fonte da verdade: [[Contrato-Gestao]]. Decisões: ADR-033 a ADR-038 em [[Decisions]].
+Rotas em [[API]]. Decisões: ADR-033 a ADR-038 em [[Decisions]].
 
 **Papéis** (`users.tipo`): `admin`, `recepcao`, `professor`, `aluno`. Ninguém altera o próprio `tipo`; não existe rota que o mude. Conta desativada (`users.ativo=False`) perde o acesso na próxima requisição (401 `Conta desativada`).
 
@@ -247,8 +247,8 @@ README.md
 
 ## E2E (`e2e/`)
 
-Playwright (ADR-026) contra o build web (`expo export --platform web`, servido localmente) e a API real em SQLite temporário. `e2e/scripts/preparar.js` (globalSetup) cria o banco temporário, sobe a API (com `CORS_ORIGINS` = origem do app web, porque o cookie de sessão exige origem explícita), cria admin, professor, uma recepcionista (com `liberar_acesso_manual`) e o plano mensal do E2E, gera o build com `EXPO_PUBLIC_API_URL` apontando para a API e serve o resultado em **portas livres**; o teardown encerra só os processos que criou. `e2e/scripts/criar_schema.py` tenta o alembic e cai em `create_all` (TD-39). 14 cenários (E2E-01 a E2E-14) em `e2e/tests/fluxos.spec.ts`: cadastro pendente → aprovação pela recepção → login, professor monta ficha, aluno executa treino, avaliação física, guarda de rotas, sessão por cookie, perfil, recarga de lista, reordenação, evolução, entrada liberada/bloqueada/liberação manual na recepção, montador de fichas (rascunho × publicada) e painel do admin. Fora do CI (ADR-027). Rodar: `cd e2e && npm install && npx playwright install chromium && npm test`.
+Playwright (ADR-026) contra o build web (`expo export --platform web`, servido localmente) e a API real em SQLite temporário. `e2e/scripts/preparar.js` (globalSetup) cria o banco temporário, sobe a API (com `CORS_ORIGINS` = origem do app web, porque o cookie de sessão exige origem explícita), cria admin, professor, uma recepcionista (com `liberar_acesso_manual`) e o plano mensal do E2E, gera o build com `EXPO_PUBLIC_API_URL` apontando para a API e serve o resultado em **portas livres**; o teardown encerra só os processos que criou. `e2e/scripts/criar_schema.py` tenta o alembic e cai em `create_all` (o Alembic não roda em SQLite). 14 cenários (E2E-01 a E2E-14) em `e2e/tests/fluxos.spec.ts`: cadastro pendente → aprovação pela recepção → login, professor monta ficha, aluno executa treino, avaliação física, guarda de rotas, sessão por cookie, perfil, recarga de lista, reordenação, evolução, entrada liberada/bloqueada/liberação manual na recepção, montador de fichas (rascunho × publicada) e painel do admin. Fora do CI (ADR-027). Rodar: `cd e2e && npm install && npx playwright install chromium && npm test`.
 
 ## CI (`.github/workflows/ci.yml`)
 
-Três jobs em `ubuntu-latest`: **backend** (Python 3.13, `pytest -q` em SQLite), **backend-postgres** (serviço `postgres:16`, `TEST_POSTGRES_URL`, suíte completa + `tests/test_migracoes.py`: `upgrade head → downgrade base → upgrade head` e `alembic check`) e **frontend** (Node 24, `npm ci`, `typecheck`, `lint`, `test:ci`). Disparado em `push` e `pull_request` sem filtro (TD-41); nunca executado no GitHub até agora (TD-42).
+Três jobs em `ubuntu-latest`: **backend** (Python 3.13, `pytest -q` em SQLite), **backend-postgres** (serviço `postgres:16`, `TEST_POSTGRES_URL`, suíte completa + `tests/test_migracoes.py`: `upgrade head → downgrade base → upgrade head` e `alembic check`) e **frontend** (Node 24, `npm ci`, `typecheck`, `lint`, `test:ci`). Disparado em `push` e `pull_request`, sem filtro de branch.
