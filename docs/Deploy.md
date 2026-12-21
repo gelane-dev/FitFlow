@@ -20,12 +20,12 @@ o APK gerado pelo **EAS Build** (nuvem da Expo) ou localmente. O deploy sobe a A
 
 1. Faça push do repositório para o GitHub (o `render.yaml` está na raiz).
 2. Em https://dashboard.render.com → **New → Blueprint** → escolha o repositório.
-3. Mantenha o nome `fitflow-api` (URL `https://fitflow-api.onrender.com`). Se o nome estiver em uso,
-   o Render gera outra URL: anote e use no passo 4.
+3. O Render define a URL do serviço (a atual é `https://fitflow-api-h0zc.onrender.com`). Ao criar outro
+   serviço, copie a URL mostrada no painel para o `frontend/eas.json`.
 4. Preencha `DATABASE_URL` com a string do Neon. `SECRET_KEY` é gerada pelo Render.
    `CLOUDINARY_*` são opcionais: sem elas o upload de imagem/vídeo de exercício e de foto falha; o resto funciona.
 5. A cada deploy o serviço roda `alembic upgrade head` e sobe o `uvicorn`.
-6. Teste: abra `https://fitflow-api.onrender.com/docs`.
+6. Teste: abra `https://fitflow-api-h0zc.onrender.com/docs`.
 
 Variáveis definidas no `render.yaml`: `APP_TIMEZONE=America/Sao_Paulo`, `JWT_EXPIRA_MINUTOS=720`,
 `CORS_ORIGINS=*` (o APK usa `Bearer`; se publicar o app web, troque pela origem exata),
@@ -51,14 +51,14 @@ Alunos se cadastram pelo app (ficam pendentes até a recepção aprovar) ou são
 
 ## 4. APK
 
-A URL da API é gravada no APK durante o build: se ela mudar, gere o APK de novo. Ao distribuir uma
-versão nova, aumente `expo.version` e `android.versionCode` em `frontend/app.json`.
+O endereço da API fica em `frontend/eas.json` e é gravado no APK durante o build. Ao gerar um APK novo,
+aumente `expo.version` e `android.versionCode` em `frontend/app.json`.
 
 ### Opção A: EAS Build (nuvem da Expo, grátis, recomendado)
 
 Não precisa de Android SDK nem JDK. Precisa de uma conta gratuita em https://expo.dev (o plano grátis
 tem uma cota mensal de builds e fila mais lenta). O perfil `apk` do `frontend/eas.json` gera um `.apk`
-instalável com `EXPO_PUBLIC_API_URL=https://fitflow-api.onrender.com` (ajuste se a URL for outra).
+instalável com `EXPO_PUBLIC_API_URL=https://fitflow-api-h0zc.onrender.com` (ajuste se a URL for outra).
 
 ```powershell
 cd frontend
@@ -77,7 +77,7 @@ O build usa bastante RAM: feche Docker, navegador e emulador antes.
 
 ```powershell
 cd frontend
-$env:EXPO_PUBLIC_API_URL = "https://fitflow-api.onrender.com"
+$env:EXPO_PUBLIC_API_URL = "https://fitflow-api-h0zc.onrender.com"
 npx expo prebuild --platform android --no-install   # gera frontend/android (ignorado no git)
 git checkout -- package.json                         # o prebuild troca os scripts android/ios
 
@@ -99,6 +99,18 @@ limite `reactNativeArchitectures=armeabi-v7a,arm64-v8a` em `android/gradle.prope
 
 Envie o `.apk` (link do EAS, WhatsApp, Drive, cabo USB) → abra no Android → permita "instalar apps
 desconhecidos" para o app usado. Com cabo: `adb install -r app-release.apk`.
+
+## 6. Atualizar o que já está publicado
+
+- **Backend:** push na `main` → o Render publica sozinho.
+- **Telas e código do app:** push na `main` → o workflow `app-update.yml` testa e publica pelo EAS Update.
+  O aparelho baixa ao abrir o app e aplica na abertura seguinte.
+- **Mudança nativa** (biblioteca nativa, permissão, ícone, splash, plugin ou SDK do Expo): aumente
+  `expo.version` e `android.versionCode`, gere um APK novo e instale por cima. Sem mudar `expo.version`,
+  os APKs antigos receberiam código incompatível.
+
+Configuração única: crie um token em expo.dev (**Account settings → Access tokens**) e salve no GitHub em
+**Settings → Secrets and variables → Actions** com o nome `EXPO_TOKEN`. Sem ele, a publicação é pulada com aviso.
 
 ## Limitações do plano grátis
 

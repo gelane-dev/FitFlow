@@ -1,0 +1,57 @@
+# Publica as mudanças de tela/código do app (EAS Update) a cada push na main que altere o frontend (ADR-041).
+# Precisa do secret EXPO_TOKEN no repositório; sem ele, a publicação é pulada com um aviso.
+name: Atualização do app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/app-update.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Uma publicação por vez, na ordem dos pushes.
+concurrency:
+  group: app-update
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Testar e publicar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:ci
+      # O endereço da API vem do eas.json, o mesmo usado no build do APK.
+      - name: Gerar o pacote do app
+        run: |
+          EXPO_PUBLIC_API_URL=$(node -p "require('./eas.json').build.apk.env.EXPO_PUBLIC_API_URL")
+          export EXPO_PUBLIC_API_URL
+          npx expo export --platform android --output-dir dist
+      - name: Publicar no canal production
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MENSAGEM: ${{ github.event.head_commit.message || 'Publicação manual' }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::Secret EXPO_TOKEN não configurado: a atualização do app não foi publicada."
+            exit 0
+          fi
+          npx --yes eas-cli@28.5.0 update --channel production --environment production \
+            --platform android --skip-bundler --input-dir dist \
+            --message "$(printf '%s' "$MENSAGEM" | head -n 1)" --non-interactive

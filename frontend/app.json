@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitFlow",
     "slug": "frontend",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "appacademiamobile",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.fitflow.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -43,6 +43,19 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "c55a3a0b-2c7a-4297-bb0a-3cfd2de53b9e"
+      }
+    },
+    "owner": "gelane-dev",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c55a3a0b-2c7a-4297-bb0a-3cfd2de53b9e"
     }
   }
 }

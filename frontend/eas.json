@@ -10,8 +10,9 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://fitflow-api.onrender.com"
-      }
+        "EXPO_PUBLIC_API_URL": "https://fitflow-api-h0zc.onrender.com"
+      },
+      "channel": "production"
     }
   }
 }

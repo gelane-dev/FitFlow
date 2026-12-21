@@ -230,3 +230,8 @@ Formato: contexto → decisão → consequências. Status: **aceita** ou **subst
 **Status:** aceita (20/12/2026).
 **Decisão:** índices únicos parciais `uq_itens_ficha_treino_ordem_ativo` (`itens_ficha (treino_id, ordem) WHERE ativo`) e `uq_treino_ficha_ordem_ativo` (`treino (ficha_id, ordem) WHERE ativo`), migração `c8d9e0f1a2b3`, que aborta sem alterar dados se já houver duplicatas. Como o índice não é adiável, as escritas que trocam ordens em lote gravam em duas fases (ordens temporárias + `flush`, depois as finais). Os checks em Python e as mensagens continuam; um `IntegrityError` concorrente vira a mesma resposta de contrato. As escritas na sessão de treino (registrar execuções e finalizar) carregam a linha com `with_for_update()`.
 **Motivo:** fecha as condições de corrida de ordem duplicada e de escrita na sessão sem mudar a API.
+
+## ADR-041 Atualização do app pela internet (EAS Update)
+**Status:** aceita (21/12/2026).
+**Decisão:** o app usa `expo-updates` (dependência nova) e o APK do perfil `apk` escuta o canal `production`. O workflow `.github/workflows/app-update.yml` publica a cada push na `main` que altere `frontend/`, depois de typecheck, lint e testes, usando o secret `EXPO_TOKEN`. A `runtimeVersion` segue `expo.version` (política `appVersion`): uma atualização só chega aos APKs com a mesma versão. Mudança nativa (biblioteca nativa, permissão, ícone, splash, plugin, SDK) exige aumentar `expo.version` e `android.versionCode` e gerar um APK novo.
+**Motivo:** entregar mudanças de tela sem reinstalar o APK. Limitação aceita: o aparelho baixa a atualização ao abrir o app e a aplica na abertura seguinte.
