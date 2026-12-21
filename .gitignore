@@ -26,3 +26,8 @@ docs/Relatorio-Final.md
 docs/Agents.md
 docs/contracts/
 docs/reviews/
+
+# Configurações locais de IDE e do Obsidian
+.idea/
+.obsidian/
+.vscode/
