@@ -1,20 +1,15 @@
----
-tags: [fitflow, testes]
-atualizado: 2026-11-10
----
-
 # Testes
 
-Relacionados: [[Decisions#ADR-004 Testes de backend com SQLite em memória]]
+Relacionados: [ADR-004 Testes de backend com SQLite em memória](Decisions.md#adr-004-testes-de-backend-com-sqlite-em-memória)
 
 ## Estratégia
 
 | Nível | Ferramenta | Onde | Contagem atual |
 |---|---|---|---|
-| Backend em SQLite | pytest + `TestClient` + SQLite em memória (`StaticPool`, `PRAGMA foreign_keys=ON`) | `backend/tests/` | 570 testes + 1 pulado |
-| Backend em PostgreSQL | pytest com `TEST_POSTGRES_URL` (nome do banco com "test" — `banco_seguro.py`); inclui `test_migracoes` (upgrade → downgrade base → upgrade + `alembic check`) | `backend/tests/` | 571 testes |
-| Frontend unidade/hooks/services | jest-expo + Testing Library (`npm test`) | `frontend/src/**/__tests__/` | 924 testes em 70 suítes |
-| Lint frontend | ESLint via `expo lint` (`npm run lint`) | `frontend/` | 0 erros, 31 avisos conhecidos |
+| Backend em SQLite | pytest + `TestClient` + SQLite em memória (`StaticPool`, `PRAGMA foreign_keys=ON`) | `backend/tests/` | 657 testes + 1 pulado |
+| Backend em PostgreSQL | pytest com `TEST_POSTGRES_URL` (nome do banco com "test" — `banco_seguro.py`); inclui `test_migracoes` (upgrade → downgrade base → upgrade + `alembic check`) | `backend/tests/` | 658 testes |
+| Frontend unidade/hooks/services | jest-expo + Testing Library (`npm test`) | `frontend/src/**/__tests__/` | 962 testes em 76 suítes |
+| Lint frontend | ESLint via `expo lint` (`npm run lint`) | `frontend/` | 0 erros, 33 avisos conhecidos |
 | Typecheck frontend | `tsc --noEmit` (`npm run typecheck`) | `frontend/` | sem erros |
 | E2E no navegador | Playwright (Chromium) sobre API real em SQLite temporário + build web | `e2e/` | 14 cenários (E2E-01 a E2E-14) |
 
@@ -44,7 +39,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-Contagens esperadas: `pytest -q` → 570 passed + 1 skipped (sem `TEST_POSTGRES_URL`; 571 em PostgreSQL); `npm test` → 70 suítes, 924 testes; `npm run lint` → 0 erros, 31 avisos; `npm test` em `e2e/` → 14 cenários.
+Contagens esperadas: `pytest -q` → 657 passed + 1 skipped (sem `TEST_POSTGRES_URL`; 658 em PostgreSQL); `npm test` → 76 suítes, 962 testes; `npm run lint` → 0 erros, 33 avisos; `npm test` em `e2e/` → 14 cenários.
 
 ### Verificação completa e E2E
 
@@ -117,7 +112,7 @@ docker rm -f fitflow-qa-pg
 
 Os testes também cobrem, além dos listados: contextos (`AuthContext`, cookie na web), `storage/secureStorage`, hooks da gestão (`useAdmin*`, `useGestao*`, `useRecepcao*`, `useProfessor*`, `useMontadorFicha`), componentes de `components/ui` (inclusive `TabelaDados`, `Modal`, `Paginacao`, `GraficoBarras`/`GraficoLinha`), `components/gestao`, `components/professor` e utils novos (`moeda`, `situacao`, `rotas`, `paginacao`, `montadorFicha`, `horarios`, `painelAdmin`...).
 
-Total atual: 70 suítes, 924 testes (`npm test`; `npm run test:ci` em CI).
+Total atual: 76 suítes, 962 testes (`npm test`; `npm run test:ci` em CI).
 
 ### E2E (Playwright — `e2e/`)
 

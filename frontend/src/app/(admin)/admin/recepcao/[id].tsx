@@ -106,6 +106,7 @@ export default function DetalheRecepcionistaAdmin() {
       <ConteudoLargo>
         <CabecalhoDetalhe titulo="Recepcionista" />
 
+        <View style={[estilos.topo, ehMedio && estilos.topoLargo]}>
         <View style={estilos.perfil}>
           <Avatar nome={recepcionista.nome} tamanho={72} />
           <View style={estilos.perfilTextos}>
@@ -134,11 +135,12 @@ export default function DetalheRecepcionistaAdmin() {
             {recepcionista.ativo ? 'Desativar' : 'Ativar'}
           </Botao>
         </View>
+        </View>
 
         <Grade colunas={ehMedio ? 2 : 1} espaco={16}>
           <SecaoAdmin titulo="Permissões" subtitulo="O que esta pessoa pode fazer na recepção" testID="recepcionista-permissoes">
             <PermissoesRecepcao permissoes={permissoes} aoMudar={setPermissoes} disabled={detalhe.processando} />
-            <Botao onPress={salvarPermissoes} disabled={!alterou} carregando={detalhe.processando} testID="permissoes-salvar">
+            <Botao variante={alterou ? 'primario' : 'secundario'} onPress={salvarPermissoes} disabled={!alterou} carregando={detalhe.processando} testID="permissoes-salvar">
               {alterou ? 'Salvar permissões' : 'Permissões salvas'}
             </Botao>
           </SecaoAdmin>
@@ -177,9 +179,11 @@ export default function DetalheRecepcionistaAdmin() {
 }
 
 const estilos = StyleSheet.create({
-  perfil: { flexDirection: 'row', alignItems: 'center', gap: espacamento.lg, marginBottom: espacamento.lg },
+  topo: { gap: espacamento.lg, marginBottom: espacamento.lg },
+  topoLargo: { flexDirection: 'row', alignItems: 'center' },
+  perfil: { flexDirection: 'row', alignItems: 'center', gap: espacamento.lg, flexGrow: 1, flexShrink: 1 },
   perfilTextos: { flex: 1, gap: 4 },
   nome: { ...tipografia.subtitulo, color: cores.texto },
   contato: { ...tipografia.legenda, color: cores.textoSecundario },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm, marginBottom: espacamento.lg },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm },
 });

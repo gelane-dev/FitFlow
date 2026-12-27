@@ -15,6 +15,10 @@ if URL_POSTGRES:
         _pytest.exit(str(erro), returncode=2)
 os.environ["DATABASE_URL"] = URL_POSTGRES or "sqlite://"
 os.environ["SECRET_KEY"] = "chave-de-teste"
+# Sem envio nem Google na suíte; test_login_email.py liga o que precisa com stubs
+os.environ["EMAIL_VERIFICACAO"] = "false"
+os.environ["BREVO_API_KEY"] = ""
+os.environ["GOOGLE_CLIENT_IDS"] = ""
 
 from datetime import date
 

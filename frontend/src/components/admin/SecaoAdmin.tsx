@@ -72,7 +72,8 @@ export function SecaoAdmin({
 }
 
 const estilos = StyleSheet.create({
-  cartao: { gap: espacamento.md, height: '100%' },
+  // Cresce até a altura da linha da grade sem esticar as seções empilhadas fora dela.
+  cartao: { gap: espacamento.md, flexGrow: 1 },
   cabecalho: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espacamento.sm },
   textos: { flex: 1, gap: 2 },
   titulo: { ...tipografia.corpoForte, color: cores.texto },

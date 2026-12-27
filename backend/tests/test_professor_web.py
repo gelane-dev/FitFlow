@@ -1,6 +1,6 @@
 """GA-02b: backend do professor web — rascunho/publicação/versões, duplicação, admin em fichas,
 treino sem dia, observação do item, exercícios, circunferências, dashboard e frequência
-(docs/contracts/Contrato-Gestao.md)."""
+(docs/API.md)."""
 from datetime import date, datetime, timedelta
 
 import pytest

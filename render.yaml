@@ -40,3 +40,15 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      # Confirmação de e-mail e login com Google (ADR-042, docs/Deploy.md).
+      # Preencha no painel do Render ANTES de publicar esta versão.
+      - key: EMAIL_VERIFICACAO
+        value: "true"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_REMETENTE
+        sync: false
+      - key: EMAIL_REMETENTE_NOME
+        sync: false
+      - key: GOOGLE_CLIENT_IDS
+        sync: false

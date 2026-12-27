@@ -1,12 +1,14 @@
 """Professores e recepcionistas (admin): permissões, nomes de usuários, criação e edição."""
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..core import config
 from ..core.seguranca import criar_hash
 from ..core.tempo import agora_naive
 from ..models import Aluno, Professor, Recepcionista, User
+from ..models.user import normalizar_email
 from . import auditoria
 
 PERMISSOES_RECEPCAO = (
@@ -63,8 +65,10 @@ def flush_unico(db: Session) -> None:
 
 
 def exigir_email_livre(db: Session, email: str, ignorar_user_id: int | None = None) -> None:
-    existente = db.scalar(select(User).where(User.email == email))
-    if existente and existente.id != ignorar_user_id:
+    consulta = select(User.id).where(func.lower(func.trim(User.email)) == normalizar_email(email))
+    if ignorar_user_id is not None:
+        consulta = consulta.where(User.id != ignorar_user_id)
+    if db.scalar(consulta.limit(1)) is not None:
         raise HTTPException(status_code=400, detail="E-mail já cadastrado")
 
 
@@ -86,7 +90,8 @@ def criar_recepcionista(db: Session, admin: User, dados) -> Recepcionista:
     exigir_email_livre(db, dados.email)
 
     usuario = User(
-        email=dados.email, senha=criar_hash(dados.senha), tipo="recepcao", ativo=True, criado_em=agora_naive()
+        email=dados.email, senha=criar_hash(dados.senha), tipo="recepcao", ativo=True, criado_em=agora_naive(),
+        email_verificado=not config.EMAIL_VERIFICACAO,
     )
     db.add(usuario)
     flush_unico(db)
@@ -109,6 +114,8 @@ def alterar_status(db: Session, admin: User, entidade: str, perfil, ativo: bool)
     """Ativa/desativa a conta de um professor ou recepcionista (`perfil` tem `user_id` e `nome`)."""
     usuario = db.get(User, perfil.user_id)
     usuario.ativo = ativo
+    if not ativo:
+        usuario.encerrar_sessoes()
     auditoria.registrar(
         db, admin, f"{entidade}.{'ativar' if ativo else 'desativar'}", entidade, perfil.id,
         f"{'Ativação' if ativo else 'Desativação'} de {perfil.nome}",

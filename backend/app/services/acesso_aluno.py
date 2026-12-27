@@ -2,7 +2,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Aluno
+from ..models import Aluno, User
 
 
 def obter_aluno_acessivel(db: Session, ator: tuple, aluno_id: int) -> Aluno:
@@ -23,3 +23,21 @@ def obter_aluno_acessivel(db: Session, ator: tuple, aluno_id: int) -> Aluno:
         )
 
     return aluno
+
+
+MENSAGENS_CADASTRO = {
+    "pendente": "Cadastro aguardando aprovação da recepção",
+    "recusado": "Cadastro não aprovado. Procure a recepção",
+}
+
+
+def exigir_conta_liberada(db: Session, usuario: User) -> None:
+    """403 para conta desativada ou cadastro de aluno ainda não aprovado (login por senha ou Google)."""
+    if not usuario.ativo:
+        raise HTTPException(status_code=403, detail="Conta desativada")
+
+    if usuario.tipo == "aluno":
+        aluno = db.scalar(select(Aluno).where(Aluno.user_id == usuario.id))
+
+        if aluno and aluno.status_cadastro in MENSAGENS_CADASTRO:
+            raise HTTPException(status_code=403, detail=MENSAGENS_CADASTRO[aluno.status_cadastro])

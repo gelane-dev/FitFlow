@@ -1,5 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -8,7 +7,8 @@ from ..models import User, Professor
 from ..core.seguranca import criar_hash, verificar_admin
 from ..core.tempo import agora_naive
 from ..services import auditoria
-from ..services.equipe import flush_unico
+from ..services.contas import nasce_verificado
+from ..services.equipe import exigir_email_livre, flush_unico
 
 router = APIRouter()
 
@@ -16,19 +16,13 @@ router = APIRouter()
 @router.post("/admin/professores")
 def criar_professor(dados: ProfessorCriar, admin=Depends(verificar_admin), db: Session = Depends(get_db)):
 
-    usuario_existente = db.scalar(
-        select(User).where(User.email == dados.email))
-
-    if usuario_existente:
-        raise HTTPException(
-            status_code=400,
-            detail="E-mail já cadastrado"
-        )
+    exigir_email_livre(db, dados.email)
 
     usuario = User(
         email=dados.email,
         senha=criar_hash(dados.senha),
         tipo="professor",
+        email_verificado=nasce_verificado(),
         criado_em=agora_naive()
     )
 

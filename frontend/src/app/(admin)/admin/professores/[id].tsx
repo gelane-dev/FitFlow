@@ -118,6 +118,7 @@ export default function DetalheProfessorAdmin() {
       <ConteudoLargo>
         <CabecalhoDetalhe titulo="Professor" />
 
+        <View style={[estilos.topo, ehMedio && estilos.topoLargo]}>
         <View style={estilos.perfil}>
           <Avatar uri={professor.foto ?? undefined} nome={professor.nome} tamanho={72} />
           <View style={estilos.perfilTextos}>
@@ -159,6 +160,7 @@ export default function DetalheProfessorAdmin() {
           >
             {professor.ativo ? 'Desativar' : 'Ativar'}
           </Botao>
+        </View>
         </View>
 
         <Grade colunas={ehMedio ? 2 : 1} espaco={16}>
@@ -249,10 +251,12 @@ export default function DetalheProfessorAdmin() {
 }
 
 const estilos = StyleSheet.create({
-  perfil: { flexDirection: 'row', alignItems: 'center', gap: espacamento.lg, marginBottom: espacamento.lg },
+  topo: { gap: espacamento.lg, marginBottom: espacamento.lg },
+  topoLargo: { flexDirection: 'row', alignItems: 'center' },
+  perfil: { flexDirection: 'row', alignItems: 'center', gap: espacamento.lg, flexGrow: 1, flexShrink: 1 },
   perfilTextos: { flex: 1, gap: 4 },
   nome: { ...tipografia.subtitulo, color: cores.texto },
   contato: { ...tipografia.legenda, color: cores.textoSecundario },
   selos: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm, marginTop: 4 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm, marginBottom: espacamento.lg },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm },
 });

@@ -2,17 +2,47 @@ import axios from 'axios';
 import { createContext, useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { sairDoGoogle } from '@/components/auth/sessaoGoogle';
 import { registrarSessaoExpirada } from '@/services/api';
-import { login as fazerLogin, logout as encerrarSessaoNoServidor } from '@/services/auth.service';
+import {
+  login as fazerLogin,
+  loginGoogle,
+  logout as encerrarSessaoNoServidor,
+} from '@/services/auth.service';
 import { buscarUsuario } from '@/services/usuario.service';
 import { saveToken, getToken, deleteToken } from '@/storage/secureStorage';
 import { cancelarLembretes } from '@/utils/lembretes';
-import { LoginRequest } from '@/types/auth.types';
+import { LoginGoogleRequest, LoginGoogleResponse, LoginRequest } from '@/types/auth.types';
 import { Usuario } from '@/types/usuario.types';
+
+/** Dados de quem ainda precisa confirmar o e-mail. Ficam só em memória: nunca em rota ou disco. */
+export interface VerificacaoPendente {
+  email: string;
+  senha: string;
+  nome?: string;
+  telefone?: string;
+  /** DD/MM/AAAA, como digitado no cadastro. */
+  dataNascimento?: string;
+  /** `false`: nenhum código acabou de sair, então o reenvio já fica liberado. */
+  aguardarReenvio?: boolean;
+}
+
+/** Conta Google que ainda precisa informar telefone e nascimento (só em memória). */
+export interface CadastroGooglePendente {
+  idToken: string;
+  nome: string;
+  email: string;
+}
 
 interface ContextoAutenticacao {
   entrar: (dados: LoginRequest) => Promise<void>;
   sair: () => Promise<void>;
+  /** POST /login/google; abre a sessão quando a resposta é `ok`. */
+  entrarComGoogle: (dados: LoginGoogleRequest) => Promise<LoginGoogleResponse>;
+  verificacaoPendente: VerificacaoPendente | null;
+  definirVerificacaoPendente: (dados: VerificacaoPendente | null) => void;
+  cadastroGoogle: CadastroGooglePendente | null;
+  definirCadastroGoogle: (dados: CadastroGooglePendente | null) => void;
   recarregarUsuario: () => Promise<void>;
   restaurarSessao: () => Promise<void>;
   erroSessao: string | null;
@@ -39,6 +69,11 @@ export function ProvedorAutenticacao({
   const [carregando, setCarregando] = useState(true);
   const [erroSessao, setErroSessao] = useState<string | null>(null);
   const [avisoLogin, setAvisoLogin] = useState<string | null>(null);
+
+  const [verificacaoPendente, definirVerificacaoPendente] = useState<VerificacaoPendente | null>(
+    null
+  );
+  const [cadastroGoogle, definirCadastroGoogle] = useState<CadastroGooglePendente | null>(null);
 
   const estaAutenticado = usuario !== null;
 
@@ -91,7 +126,24 @@ export function ProvedorAutenticacao({
 
     const resposta = await fazerLogin(dados);
 
-    await saveToken(resposta.access_token);
+    await abrirSessao(resposta.access_token);
+  }
+
+  async function entrarComGoogle(dados: LoginGoogleRequest) {
+    setErroSessao(null);
+    setAvisoLogin(null);
+
+    const resposta = await loginGoogle(dados);
+
+    if (resposta.status === 'ok') {
+      await abrirSessao(resposta.access_token);
+    }
+
+    return resposta;
+  }
+
+  async function abrirSessao(token: string) {
+    await saveToken(token);
 
     try {
       setUsuario(await buscarUsuario());
@@ -99,10 +151,14 @@ export function ProvedorAutenticacao({
       await deleteToken();
       throw erro;
     }
+
+    definirVerificacaoPendente(null);
+    definirCadastroGoogle(null);
   }
 
   async function sair() {
     await cancelarLembretes();
+    await sairDoGoogle();
 
     if (Platform.OS === 'web') {
       try {
@@ -124,6 +180,11 @@ export function ProvedorAutenticacao({
     <ContextoAutenticacao.Provider
       value={{
         entrar,
+        entrarComGoogle,
+        verificacaoPendente,
+        definirVerificacaoPendente,
+        cadastroGoogle,
+        definirCadastroGoogle,
         sair,
         recarregarUsuario,
         restaurarSessao,

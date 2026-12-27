@@ -1,6 +1,6 @@
 """gestao da academia: papeis, matricula, pagamento, acesso, auditoria, versoes de ficha
 
-Migração única da expansão GA-01 (ver docs/contracts/Contrato-Gestao.md, seção "Banco").
+Migração única da expansão GA-01 (ver docs/Database.md).
 Só adiciona: colunas novas (nulas ou com server_default), tabelas novas, índices e
 a linha id=1 de configuracao_academia. A única relaxação é treino.dia_semana aceitar NULL.
 

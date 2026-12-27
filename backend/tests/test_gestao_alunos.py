@@ -214,7 +214,7 @@ def test_item_da_listagem_tem_todos_os_campos(client, recepcao, cenario):
 
     item = r.json()["itens"][0]
     assert set(item) == {
-        "id", "nome", "email", "telefone", "foto", "ativo", "status_cadastro", "professor", "plano_atual",
+        "id", "nome", "email", "telefone", "foto", "ativo", "email_verificado", "status_cadastro", "professor", "plano_atual",
         "data_vencimento", "situacao", "inadimplente", "criado_em",
     }
     assert item["situacao"] == "vencendo"

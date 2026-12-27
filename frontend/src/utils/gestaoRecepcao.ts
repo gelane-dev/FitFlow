@@ -1,6 +1,6 @@
 import type { PermissaoRecepcao } from '@/types/gestao.types';
 import { dataBrParaIso, dataBrValida } from '@/utils/datas';
-import { emailValido, Erros } from '@/utils/validacaoFormularios';
+import { emailValido, Erros, erroSenhaNova } from '@/utils/validacaoFormularios';
 
 /** Lista de permissões (ou `null` enquanto carrega) tem a permissão pedida? Sem lista = não. */
 export function temPermissao(
@@ -48,8 +48,6 @@ export interface DadosFormularioAluno {
   observacoes: string;
 }
 
-export const TAMANHO_MINIMO_SENHA_ALUNO = 6;
-
 /**
  * Valida o formulário de aluno. No modo `editar` o e-mail e a senha não são exigidos
  * (o e-mail não muda em PUT /gestao/alunos/{id} e a senha não existe).
@@ -71,8 +69,10 @@ export function validarFormularioAluno(
       erros.email = 'Informe um e-mail válido (ex.: nome@email.com).';
     }
 
-    if (dados.senha.length < TAMANHO_MINIMO_SENHA_ALUNO) {
-      erros.senha = `A senha precisa ter ao menos ${TAMANHO_MINIMO_SENHA_ALUNO} caracteres.`;
+    const erroSenha = erroSenhaNova(dados.senha);
+
+    if (erroSenha) {
+      erros.senha = erroSenha;
     }
   }
 

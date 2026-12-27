@@ -1,37 +1,24 @@
-import axios from 'axios';
 import { useState } from 'react';
 
 import { cadastro } from '@/services/auth.service';
-import { ErroApi } from '@/types/api.types';
-import { CadastroRequest } from '@/types/auth.types';
+import { CadastroRequest, CadastroResponse } from '@/types/auth.types';
+import { mensagemErro } from '@/utils/erroApi';
 
 export function useCadastro() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  async function fazerCadastro(
-    dados: CadastroRequest
-  ): Promise<boolean> {
+  /** `null` em erro (a mensagem fica em `erro`). */
+  async function fazerCadastro(dados: CadastroRequest): Promise<CadastroResponse | null> {
     try {
       setCarregando(true);
       setErro(null);
 
-      await cadastro(dados);
-
-      return true;
+      return await cadastro(dados);
     } catch (erro) {
-      if (axios.isAxiosError<ErroApi>(erro)) {
-        setErro(
-          erro.response?.data?.detail ||
-            'Erro ao realizar cadastro.'
-        );
+      setErro(mensagemErro(erro, 'Erro ao realizar cadastro.'));
 
-        return false;
-      }
-
-      setErro('Ocorreu um erro inesperado.');
-
-      return false;
+      return null;
     } finally {
       setCarregando(false);
     }

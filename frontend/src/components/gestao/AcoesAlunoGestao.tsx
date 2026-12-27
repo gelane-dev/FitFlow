@@ -5,8 +5,10 @@ import { Botao } from '@/components/ui/Botao';
 import { espacamento } from '@/theme';
 import type { GestaoAlunoDetalhe } from '@/types/gestao.types';
 
+import { emailPendente } from './emailNaoConfirmado';
+
 export interface AcoesAlunoGestaoProps {
-  aluno: Pick<GestaoAlunoDetalhe, 'id' | 'status_cadastro'>;
+  aluno: Pick<GestaoAlunoDetalhe, 'id' | 'status_cadastro' | 'email_verificado'>;
   /** Mostra "Editar" (admin: sempre; recepção: permissão `editar_aluno`). */
   podeEditar: boolean;
   /** Mostra "Aprovar/Recusar" quando o cadastro está pendente (recepção: permissão `aprovar_aluno`). */
@@ -31,7 +33,7 @@ export function AcoesAlunoGestao({ aluno, podeEditar, podeAprovar, aoEditar, pro
       ) : null}
       {podeAprovar && aluno.status_cadastro === 'pendente' ? (
         <>
-          <Botao tamanho="medio" icone="checkmark" larguraTotal={false} disabled={processando === aluno.id} onPress={aoAprovar} testID="aluno-aprovar">
+          <Botao tamanho="medio" icone="checkmark" larguraTotal={false} disabled={processando === aluno.id || emailPendente(aluno)} onPress={aoAprovar} testID="aluno-aprovar">
             Aprovar
           </Botao>
           <Botao variante="perigo" tamanho="medio" larguraTotal={false} disabled={processando === aluno.id} onPress={aoRecusar} testID="aluno-recusar">

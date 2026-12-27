@@ -3,9 +3,12 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AcoesAlunoGestao } from '@/components/gestao/AcoesAlunoGestao';
+import { AvisoEmailNaoConfirmado } from '@/components/gestao/AvisoEmailNaoConfirmado';
 import { CabecalhoAluno } from '@/components/gestao/CabecalhoAluno';
 import { CartaoMatricula } from '@/components/gestao/CartaoMatricula';
+import { DialogoCorrigirEmail } from '@/components/gestao/DialogoCorrigirEmail';
 import { ModoDialogoMatricula } from '@/components/gestao/DialogoMatricula';
+import { emailPendente } from '@/components/gestao/emailNaoConfirmado';
 import { DialogosAlunoGestao, EstadoDialogoPagamento } from '@/components/gestao/DialogosAlunoGestao';
 import { HistoricoEntradas } from '@/components/gestao/HistoricoEntradas';
 import { ListaMatriculas } from '@/components/gestao/ListaMatriculas';
@@ -19,8 +22,10 @@ import { GraficoBarras } from '@/components/ui/GraficoBarras';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tela } from '@/components/ui/Tela';
 import { TituloSecao } from '@/components/ui/TituloSecao';
+import { useLarguraTela } from '@/components/ui/useLarguraTela';
 import { useGestaoAcoesFinanceiras } from '@/hooks/useGestaoAcoesFinanceiras';
 import { useGestaoAprovacao } from '@/hooks/useGestaoAprovacao';
+import { useGestaoCorrigirEmail } from '@/hooks/useGestaoCorrigirEmail';
 import { useGestaoPlanos } from '@/hooks/useGestaoPlanos';
 import { useRecarregarNoFoco } from '@/hooks/useRecarregarNoFoco';
 import { useRecepcaoAlunoDetalhe } from '@/hooks/useRecepcaoAlunoDetalhe';
@@ -57,6 +62,10 @@ export default function DetalheAlunoRecepcao() {
 
   useRecarregarNoFoco(detalhe.recarregarTudo);
 
+  const { ehLargo } = useLarguraTela();
+  const corrigirEmail = useGestaoCorrigirEmail(detalhe.recarregarTudo);
+  const [corrigindo, setCorrigindo] = useState(false);
+
   const dados = aluno.dados;
   const matriculaAtual = dados?.matricula_atual ?? null;
   const aprovado = dados?.status_cadastro === 'aprovado' && dados?.ativo;
@@ -79,9 +88,9 @@ export default function DetalheAlunoRecepcao() {
 
   return (
     <Tela aoAtualizar={detalhe.recarregarTudo} testID="tela-aluno-detalhe">
-      <CabecalhoDetalhe titulo="Aluno" />
+      <ConteudoLargo>
+        <CabecalhoDetalhe titulo="Aluno" />
 
-      <ConteudoLargo larguraMaxima={960}>
         {aluno.carregando && !dados ? (
           <Skeleton altura={110} raio={18} />
         ) : aluno.erro && !dados ? (
@@ -106,28 +115,34 @@ export default function DetalheAlunoRecepcao() {
               }
             />
 
-            <TituloSecao titulo="Dados" />
-            <Cartao testID="aluno-dados">
-              <Dado rotulo="Nascimento" valor={formatarData(dados.data_nascimento)} />
-              <Dado rotulo="CPF" valor={dados.cpf} />
-              <Dado rotulo="Endereço" valor={dados.endereco} />
-              <Dado rotulo="Observações" valor={dados.observacoes} />
-              <Dado rotulo="Código de acesso" valor={dados.codigo_acesso} />
-              {dados.restricao_acesso ? <Dado rotulo="Restrição de acesso" valor={dados.restricao_acesso} /> : null}
-            </Cartao>
-
-            <TituloSecao titulo="Matrícula atual" />
-            <CartaoMatricula
-              matricula={matriculaAtual}
-              permissoes={permissoes}
-              podeMatricular={!!aprovado}
-              aoMatricular={() => setModoMatricula('nova')}
-              aoRenovar={() => setModoMatricula('renovar')}
-              aoAlterarPlano={() => setModoMatricula('alterar')}
-              aoCancelar={() => setModoMatricula('cancelar')}
-            />
+            {emailPendente(dados) ? (
+              <View style={estilos.aviso}>
+                <AvisoEmailNaoConfirmado
+                  email={dados.email}
+                  pendenteAprovacao={dados.status_cadastro === 'pendente'}
+                  aoCorrigir={pode('editar_aluno') ? () => setCorrigindo(true) : undefined}
+                />
+              </View>
+            ) : null}
           </>
         ) : null}
+
+        <View style={ehLargo ? estilos.colunas : undefined}>
+          <View style={ehLargo ? estilos.principal : undefined}>
+            {dados ? (
+              <>
+                <TituloSecao titulo="Matrícula atual" />
+                <CartaoMatricula
+                  matricula={matriculaAtual}
+                  permissoes={permissoes}
+                  podeMatricular={!!aprovado}
+                  aoMatricular={() => setModoMatricula('nova')}
+                  aoRenovar={() => setModoMatricula('renovar')}
+                  aoAlterarPlano={() => setModoMatricula('alterar')}
+                  aoCancelar={() => setModoMatricula('cancelar')}
+                />
+              </>
+            ) : null}
 
         <TituloSecao
           titulo="Pagamentos"
@@ -155,6 +170,23 @@ export default function DetalheAlunoRecepcao() {
           erro={matriculas.erro}
           aoTentarNovamente={matriculas.recarregar}
         />
+
+          </View>
+
+          <View style={ehLargo ? estilos.lateral : undefined}>
+            {dados ? (
+              <>
+                <TituloSecao titulo="Dados" />
+                <Cartao testID="aluno-dados">
+                  <Dado rotulo="Nascimento" valor={formatarData(dados.data_nascimento)} />
+                  <Dado rotulo="CPF" valor={dados.cpf} />
+                  <Dado rotulo="Endereço" valor={dados.endereco} />
+                  <Dado rotulo="Observações" valor={dados.observacoes} />
+                  <Dado rotulo="Código de acesso" valor={dados.codigo_acesso} />
+                  {dados.restricao_acesso ? <Dado rotulo="Restrição de acesso" valor={dados.restricao_acesso} /> : null}
+                </Cartao>
+              </>
+            ) : null}
 
         <TituloSecao titulo="Frequência (últimos 6 meses)" />
         {frequencia.erro ? (
@@ -189,6 +221,8 @@ export default function DetalheAlunoRecepcao() {
           mostrarData
           testID="aluno-entradas"
         />
+          </View>
+        </View>
       </ConteudoLargo>
 
       {dados ? (
@@ -207,6 +241,8 @@ export default function DetalheAlunoRecepcao() {
           formulario={{ aoAtualizar: salvarEdicao, enviando: detalhe.salvando, erroGeral: erroEdicao }}
         />
       ) : null}
+
+      <DialogoCorrigirEmail aluno={corrigindo ? dados : null} aoFechar={() => setCorrigindo(false)} aoConfirmar={corrigirEmail} />
     </Tela>
   );
 }
@@ -215,5 +251,9 @@ const estilos = StyleSheet.create({
   dado: { flexDirection: 'row', gap: 12, paddingVertical: 6 },
   dadoRotulo: { color: cores.textoSecundario, fontSize: 13, width: 130 },
   dadoValor: { color: cores.texto, fontSize: 14, flex: 1 },
+  aviso: { marginTop: 20 },
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  principal: { flex: 3, minWidth: 0 },
+  lateral: { flex: 2, minWidth: 0 },
   resumo: { color: cores.textoSecundario, fontSize: 13, marginBottom: 12 },
 });

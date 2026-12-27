@@ -1,8 +1,10 @@
 from pydantic import BaseModel, EmailStr
 
+from .senha import SenhaNova
+
 class ProfessorCriar(BaseModel):
     email: EmailStr
-    senha: str
+    senha: SenhaNova
     nome: str
     telefone: str
 

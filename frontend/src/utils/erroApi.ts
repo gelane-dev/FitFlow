@@ -17,6 +17,15 @@ export function mensagemErro(erro: unknown, padrao: string): string {
   return 'Ocorreu um erro inesperado.';
 }
 
+/** 403 do contrato para conta que ainda não confirmou o código. */
+export function ehEmailNaoVerificado(erro: unknown): boolean {
+  return (
+    isAxiosError<ErroApi>(erro) &&
+    erro.response?.status === 403 &&
+    erro.response.data?.detail === 'E-mail não verificado'
+  );
+}
+
 /**
  * Erro do login. Os 403 do contrato (cadastro pendente, recusado, conta desativada) chegam como
  * `detail` e são exibidos como estão; 403 sem texto vira uma orientação genérica, nunca "erro inesperado".

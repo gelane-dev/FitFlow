@@ -1,61 +1,79 @@
-import { router } from 'expo-router';
+import { Href, router } from 'expo-router';
 import { useState } from 'react';
 import { ImageBackground, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EntrarComGoogle } from '@/components/auth/EntrarComGoogle';
 import { Botao } from '@/components/ui/Botao';
 import { CabecalhoDetalhe } from '@/components/ui/CabecalhoDetalhe';
 import { CampoTexto } from '@/components/ui/CampoTexto';
 import { Pressionavel } from '@/components/ui/Pressionavel';
 import { useAlertaErro } from '@/hooks/useAlertaErro';
+import { useAuth } from '@/hooks/useAuth';
 import { useCadastro } from '@/hooks/useCadastro';
+import { useErrosAposTentativa } from '@/hooks/useErrosAposTentativa';
 import { cores, fonteDisplay, margemTela } from '@/theme';
 import { mostrarAlerta } from '@/utils/alerta';
 import { dataBrParaIso, mascararData } from '@/utils/datas';
+import { CampoCadastro, validarCadastro } from '@/utils/validacaoFormularios';
 
 export default function Cadastro() {
-  const [nome, setNome] = useState('');
-  const [email, setEmail] = useState('');
-  const [telefone, setTelefone] = useState('');
-  const [dataNascimento, setDataNascimento] = useState('');
+  // Vindo de "Corrigir e-mail", os dados já digitados voltam preenchidos (menos a senha).
+  const { verificacaoPendente, definirVerificacaoPendente } = useAuth();
+
+  const [nome, setNome] = useState(verificacaoPendente?.nome ?? '');
+  const [email, setEmail] = useState(verificacaoPendente?.email ?? '');
+  const [telefone, setTelefone] = useState(verificacaoPendente?.telefone ?? '');
+  const [dataNascimento, setDataNascimento] = useState(verificacaoPendente?.dataNascimento ?? '');
   const [senha, setSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const insets = useSafeAreaInsets();
 
   const { fazerCadastro: cadastrar, erro, carregando } = useCadastro();
+  const { erros, tentar } = useErrosAposTentativa<CampoCadastro>(() =>
+    validarCadastro({ nome, email, telefone, dataNascimento, senha, confirmarSenha })
+  );
 
   useAlertaErro(erro);
 
   async function fazerCadastro() {
-    if (senha !== confirmarSenha) {
-      mostrarAlerta('Erro', 'As senhas não coincidem.');
-
-      return;
-    }
-
     const nascimentoIso = dataBrParaIso(dataNascimento);
 
-    if (!nascimentoIso) {
-      mostrarAlerta('Erro', 'Informe a data de nascimento no formato DD/MM/AAAA.');
-
+    if (!tentar() || !nascimentoIso) {
       return;
     }
 
-    const sucesso = await cadastrar({
+    const resposta = await cadastrar({
       nome,
-      email,
+      email: email.trim(),
       telefone,
       data_nascimento: nascimentoIso,
       senha,
     });
 
-    if (sucesso) {
-      // O aluno nasce pendente (Contrato-Gestao): volta ao login sem tentar entrar. Navega sem
-      // depender do botão do alerta (na web ele pode não rodar).
-      router.replace('/');
-      mostrarAlerta('Cadastro enviado', 'Aguarde a aprovação da recepção.');
+    if (!resposta) {
+      return;
     }
+
+    if (resposta.email_verificado === false) {
+      definirVerificacaoPendente({
+        email: email.trim(),
+        senha,
+        nome,
+        telefone,
+        dataNascimento,
+      });
+      // Cast: os tipos de rota só incluem a tela nova depois de regerados (expo start).
+      router.replace('/verificar-email' as Href);
+
+      return;
+    }
+
+    // O aluno nasce pendente (Contrato-Gestao): volta ao login sem tentar entrar. Navega sem
+    // depender do botão do alerta (na web ele pode não rodar).
+    router.replace('/');
+    mostrarAlerta('Cadastro enviado', 'Aguarde a aprovação da recepção.');
   }
 
   return (
@@ -85,6 +103,7 @@ export default function Cadastro() {
             placeholder="Digite seu nome"
             value={nome}
             onChangeText={setNome}
+            erro={erros.nome}
             autoCapitalize="words"
             icone="person-outline"
           />
@@ -97,6 +116,7 @@ export default function Cadastro() {
             autoCorrect={false}
             value={email}
             onChangeText={setEmail}
+            erro={erros.email}
             icone="mail-outline"
           />
 
@@ -106,6 +126,7 @@ export default function Cadastro() {
             keyboardType="phone-pad"
             value={telefone}
             onChangeText={setTelefone}
+            erro={erros.telefone}
             icone="call-outline"
           />
 
@@ -114,6 +135,7 @@ export default function Cadastro() {
             placeholder="DD/MM/AAAA"
             value={dataNascimento}
             onChangeText={(valor) => setDataNascimento(mascararData(valor))}
+            erro={erros.dataNascimento}
             keyboardType="number-pad"
             maxLength={10}
             icone="calendar-outline"
@@ -125,6 +147,7 @@ export default function Cadastro() {
             secureTextEntry
             value={senha}
             onChangeText={setSenha}
+            erro={erros.senha}
             icone="lock-closed-outline"
           />
 
@@ -134,12 +157,15 @@ export default function Cadastro() {
             secureTextEntry
             value={confirmarSenha}
             onChangeText={setConfirmarSenha}
+            erro={erros.confirmarSenha}
             icone="lock-closed-outline"
           />
 
           <Botao onPress={fazerCadastro} carregando={carregando}>
             CADASTRAR
           </Botao>
+
+          <EntrarComGoogle />
 
           <View style={estilos.login}>
             <Text style={estilos.textoLogin}>Já possui uma conta?</Text>

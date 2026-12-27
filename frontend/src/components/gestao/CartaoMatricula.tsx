@@ -52,7 +52,14 @@ export function CartaoMatricula({
 
           <View style={estilos.acoes}>
             {pode('renovar_matricula') && aoRenovar ? (
-              <Botao tamanho="medio" larguraTotal={false} icone="refresh" onPress={aoRenovar} testID="matricula-renovar">
+              <Botao
+                tamanho="medio"
+                larguraTotal={false}
+                variante={matricula.situacao === 'vigente' ? 'secundario' : 'primario'}
+                icone="refresh"
+                onPress={aoRenovar}
+                testID="matricula-renovar"
+              >
                 Renovar
               </Botao>
             ) : null}

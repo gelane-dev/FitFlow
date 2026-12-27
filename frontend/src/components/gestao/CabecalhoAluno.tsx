@@ -8,10 +8,13 @@ import type { StatusCadastro, SituacaoMatricula } from '@/types/gestao.types';
 import { situacaoPrincipalAluno } from '@/utils/gestaoRecepcao';
 import { situacaoAluno, statusCadastro } from '@/utils/situacao';
 
+import { EMAIL_NAO_CONFIRMADO, emailPendente } from './emailNaoConfirmado';
+
 export interface AlunoCabecalho {
   nome: string;
   foto: string | null;
   email?: string;
+  email_verificado?: boolean;
   telefone?: string;
   ativo: boolean;
   status_cadastro: StatusCadastro;
@@ -53,6 +56,7 @@ export function CabecalhoAluno({ aluno, tamanhoFoto = 72, acoes, testID = 'cabec
           {aluno.inadimplente && codigo !== 'inadimplente' ? (
             <SeloSituacao info={situacaoAluno('inadimplente')} testID={`${testID}-inadimplente`} />
           ) : null}
+          {emailPendente(aluno) ? <SeloSituacao info={EMAIL_NAO_CONFIRMADO} testID={`${testID}-email`} /> : null}
           {aluno.plano_atual ? <Text style={estilos.plano}>{aluno.plano_atual.nome}</Text> : null}
         </View>
       </View>

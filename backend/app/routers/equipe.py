@@ -13,6 +13,7 @@ from ..schemas.equipe import (
 from ..schemas.plano import StatusAtualizar
 from ..services import auditoria
 from ..services import equipe as servico
+from ..services.contas import alterar_email_pela_equipe
 from ..services.fichas import transferir_fichas_do_aluno
 
 router = APIRouter()
@@ -114,7 +115,7 @@ def editar_professor(
 
     professor.nome = dados.nome
     professor.telefone = dados.telefone
-    db.get(User, professor.user_id).email = dados.email
+    alterar_email_pela_equipe(db, db.get(User, professor.user_id), dados.email)
     servico.flush_unico(db)
 
     auditoria.registrar(db, admin, "professor.editar", "professor", professor.id, f"Professor {professor.nome} editado")
@@ -235,7 +236,7 @@ def editar_recepcionista(
 
     recepcionista.nome = dados.nome
     recepcionista.telefone = dados.telefone
-    db.get(User, recepcionista.user_id).email = dados.email
+    alterar_email_pela_equipe(db, db.get(User, recepcionista.user_id), dados.email)
     servico.flush_unico(db)
 
     auditoria.registrar(

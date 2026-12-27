@@ -115,6 +115,8 @@ async function preparar() {
     // Cookie de sessão (ADR-034): com credenciais o CORS precisa listar a origem do app web
     // (o modo '*' não permite `allow_credentials`).
     CORS_ORIGINS: webUrl,
+    // Sem envio de e-mail: as contas nascem confirmadas
+    EMAIL_VERIFICACAO: 'false',
     PYTHONUTF8: '1',
   };
 

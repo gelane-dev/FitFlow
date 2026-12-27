@@ -1,7 +1,10 @@
 import { ReactNode } from 'react';
 import { Platform, Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
 
+import { instalarFocoVisivel } from './focoVisivel';
 import { IntensidadeHaptica, tocarHaptico } from './haptics';
+
+instalarFocoVisivel();
 
 export interface PressionavelProps extends Omit<PressableProps, 'style' | 'children'> {
   children?: ReactNode;

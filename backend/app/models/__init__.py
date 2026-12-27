@@ -17,6 +17,7 @@ from .pagamento import Pagamento
 from .acesso import Acesso
 from .auditoria import Auditoria
 from .ficha_versao import FichaVersao
+from .codigo_email import CodigoEmail
 
 __all__ = [
     "Base",
@@ -38,4 +39,5 @@ __all__ = [
     "Acesso",
     "Auditoria",
     "FichaVersao",
+    "CodigoEmail",
 ]

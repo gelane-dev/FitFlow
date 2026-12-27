@@ -13,6 +13,7 @@ from ..schemas.gestao import (
 from ..schemas.matricula import MatriculaResposta
 from ..schemas.pagamento import PagamentoResposta
 from ..schemas.plano import StatusAtualizar
+from ..schemas.usuario import EmailAtualizar
 from ..services import gestao_alunos as servico
 from ..services.acessos import montar_itens_acesso
 from ..services.matriculas import dias_alerta_vencimento, resposta_matricula
@@ -61,6 +62,17 @@ def editar_aluno(
     usuario=Depends(exigir_permissao("editar_aluno")), db: Session = Depends(get_db),
 ):
     aluno = servico.editar(db, usuario, servico.obter_aluno(db, aluno_id), dados)
+    db.commit()
+
+    return servico.detalhe(db, aluno)
+
+
+@router.put("/gestao/alunos/{aluno_id}/email", response_model=AlunoGestaoDetalhe)
+def corrigir_email_do_aluno(
+    aluno_id: int, dados: EmailAtualizar,
+    usuario=Depends(exigir_permissao("editar_aluno")), db: Session = Depends(get_db),
+):
+    aluno = servico.corrigir_email(db, usuario, servico.obter_aluno(db, aluno_id), dados.email)
     db.commit()
 
     return servico.detalhe(db, aluno)

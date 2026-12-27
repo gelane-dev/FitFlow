@@ -56,6 +56,7 @@ export function SeloSituacao({ situacao, info, rotulo, testID }: SeloSituacaoPro
 const estilos = StyleSheet.create({
   selo: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -64,5 +65,5 @@ const estilos = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  texto: { fontSize: TAMANHO_TEXTO, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  texto: { flexShrink: 1, fontSize: TAMANHO_TEXTO, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
 });

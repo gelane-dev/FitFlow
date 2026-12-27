@@ -1,13 +1,10 @@
----
-tags: [fitflow, api]
-atualizado: 2026-11-10
----
-
 # API
 
-Relacionados: [[Architecture]] · [[Database]]
+Relacionados: [Architecture](Architecture.md) · [Database](Database.md)
 
-Base local: `http://localhost:8000` · Swagger em `/docs`. Autenticação: header `Authorization: Bearer <token>` (JWT, expira em `JWT_EXPIRA_MINUTOS`, padrão 30; token expirado ou inválido → 401) **ou**, na web, o cookie `HttpOnly` `fitflow_sessao` gravado por `POST /login` (ADR-034). Requisição autenticada só pelo cookie que não seja `GET`/`HEAD`/`OPTIONS` precisa do header `X-FitFlow-Client: web`, senão 403 `Requisição sem cabeçalho de origem`. Conta desativada → 401 `Conta desativada` em qualquer rota autenticada.
+Base local: `http://localhost:8000` · Swagger em `/docs`. Autenticação: header `Authorization: Bearer <token>` (JWT, expira em `JWT_EXPIRA_MINUTOS`, padrão 30; token expirado ou inválido → 401) **ou**, na web, o cookie `HttpOnly` `fitflow_sessao` gravado por `POST /login` (ADR-034). Requisição autenticada só pelo cookie que não seja `GET`/`HEAD`/`OPTIONS` precisa do header `X-FitFlow-Client: web`, senão 403 `Requisição sem cabeçalho de origem`. Conta desativada → 401 `Conta desativada` em qualquer rota autenticada. O token leva a versão da sessão da conta (`ver`): troca de senha, troca de e-mail (própria ou pela equipe), vínculo que assume a conta e desativação invalidam os tokens anteriores (401 `Token inválido ou expirado`).
+
+**Senha nova** (cadastro, criação pela equipe, troca e `criar_admin`): pelo menos 8 caracteres e no máximo 72 bytes, senão 422. Senhas antigas continuam entrando.
 
 Legenda **Perfil**: 🌐 público · 🔑 qualquer usuário logado · 👨‍🏫 professor · 🧑‍🎓 aluno · 🛡️ admin · 🧾 recepção (ver a seção de gestão). Onde a tabela diz "professor" para rotas de aluno, o **admin também passa** (vê todos) e o professor só alcança os alunos **vinculados** a ele (aluno não vinculado → 404 `Aluno não encontrado`, ADR-033).
 Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — não usado pelo app (rotas de administração, legado ou substituídas por `/sessoes`).
@@ -18,9 +15,22 @@ Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — nã
 
 | Método | Rota | Perfil | Descrição | App |
 |---|---|---|---|---|
-| POST | `/login` | 🌐 | `{email, senha}` → `{access_token, token_type}` **e** grava o cookie `fitflow_sessao` (`HttpOnly`, `SameSite`/`Secure` por `COOKIE_SAMESITE`/`COOKIE_SECURE`, `Max-Age` = validade do JWT). 401 `E-mail ou senha inválidos`; 403 `Conta desativada`; aluno `pendente` → 403 `Cadastro aguardando aprovação da recepção`; `recusado` → 403 `Cadastro não aprovado. Procure a recepção` | ✅ |
+| POST | `/login` | 🌐 | `{email, senha}` → `{access_token, token_type}` **e** grava o cookie `fitflow_sessao` (`HttpOnly`, `SameSite`/`Secure` por `COOKIE_SAMESITE`/`COOKIE_SECURE`, `Max-Age` = validade do JWT). 401 `E-mail ou senha inválidos`; com a verificação ligada, e-mail não confirmado → 403 `E-mail não verificado` (antes das checagens de cadastro); 403 `Conta desativada`; aluno `pendente` → 403 `Cadastro aguardando aprovação da recepção`; `recusado` → 403 `Cadastro não aprovado. Procure a recepção` | ✅ |
 | POST | `/logout` | 🌐 (não exige token) | Apaga o cookie de sessão; 200 `{"mensagem": "Sessão encerrada"}`. A web chama ao sair | ✅ |
-| POST | `/cadastro` | 🌐 | Cria usuário **aluno** + perfil `{email, senha, nome, telefone, data_nascimento}`; o aluno nasce `status_cadastro="pendente"` e só entra depois da aprovação da recepção; 400 e-mail duplicado | ✅ |
+| POST | `/cadastro` | 🌐 | Cria usuário **aluno** + perfil `{email, senha, nome, telefone, data_nascimento}`; o aluno nasce `status_cadastro="pendente"` e só entra depois da aprovação da recepção; 400 `E-mail já cadastrado`. A resposta inclui `email_verificado`. Com a verificação ligada, nasce `false` e um código é enviado; repetir o cadastro de um aluno `pendente` não verificado substitui senha e dados e envia outro código. 429 e 503 ver abaixo | ✅ |
+| POST | `/cadastro/verificar` | 🌐 | `{email, senha, codigo}` → `{mensagem: "E-mail confirmado", status_cadastro}` (`null` para a equipe). Senha ou código errado, expirado, usado ou esgotado → 400 `Código inválido ou expirado` | ✅ |
+| POST | `/cadastro/reenviar-codigo` | 🌐 | `{email, senha}` → 200 `{mensagem: "Se os dados estiverem corretos, enviamos um novo código"}`; só envia se as credenciais conferem e a conta ainda não foi verificada (429/503 possíveis) | ✅ |
+| POST | `/login/google` | 🌐 | `{id_token, telefone?, data_nascimento?, nome?}` → `{status: "ok", access_token, token_type}` (grava o cookie), `{status: "cadastro_incompleto", nome, email}` (nada gravado) ou `{status: "cadastro_pendente"}`. 401 `Não foi possível validar a conta Google`; 409 `Entre com e-mail e senha`; 403 como no `/login`; 503 `Login com Google indisponível` | ✅ |
+
+### Códigos por e-mail e vínculo com o Google (ADR-042)
+
+- Código de 6 dígitos, válido por 15 min, de uso único, com 5 tentativas. Um código novo invalida os anteriores.
+- Intervalo de 60 s entre envios e 5 envios por hora por usuário: 429 `Aguarde para pedir um novo código`.
+- Falha no envio (ou verificação ligada sem chave): 503 `Não foi possível enviar o e-mail. Tente novamente em instantes`; nada é gravado.
+- E-mails são gravados em minúsculas e comparados sem diferenciar maiúsculas.
+- Com `EMAIL_VERIFICACAO=false` as contas nascem verificadas, nada é enviado e nenhum acesso é bloqueado por falta de verificação.
+- Login com Google é **só para alunos**: conta de admin, professor ou recepção nunca entra nem é vinculada (409 `Entre com e-mail e senha`, sem alterar a conta). Gravação concorrente do mesmo e-mail ou conta Google também responde 409.
+- `/login/google` procura a conta pelo identificador do Google e depois pelo e-mail. O vínculo por e-mail exige `@gmail.com` ou domínio do Google Workspace (`hd`). Ao vincular uma conta não verificada, a senha antiga e os códigos deixam de valer; autocadastro `pendente` não verificado é tratado como conta nova.
 
 ## Usuários / perfil — `routers/usuarios.py`
 
@@ -28,15 +38,16 @@ Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — nã
 |---|---|---|---|---|
 | GET | `/alunos` | 👨‍🏫 🛡️ | Professor: só os alunos **vinculados** a ele (`alunos.professor_id`); admin: todos. Ordenado por nome | ✅ |
 | GET | `/alunos/{aluno_id}` | 👨‍🏫 vinculado · 🛡️ | Dados do aluno `{id, nome, telefone, data_nascimento}`; 404 `Aluno não encontrado` (inclusive aluno de outro professor; ADR-033 substitui o acesso livre do ADR-022) | ✅ |
-| GET | `/perfil` | 🔑 | `{id, email, tipo, foto, ativo}` do usuário logado (`tipo`: aluno/professor/recepcao/admin; `foto`: URL ou `null`) | ✅ |
+| GET | `/perfil` | 🔑 | `{id, email, tipo, foto, ativo, email_verificado, google_vinculado}` do usuário logado (`tipo`: aluno/professor/recepcao/admin; `foto`: URL ou `null`) | ✅ |
 | GET | `/perfil/professor` | 👨‍🏫 | Dados do professor | ✅ |
 | GET | `/perfil/aluno` | 🧑‍🎓 | Dados do aluno | ✅ |
 | PUT | `/perfil/professor` | 🔑 (checa tipo) | Atualiza nome/telefone | ✅ |
 | PUT | `/perfil/aluno` | 🔑 (checa tipo) | Atualiza nome/telefone/nascimento | ✅ |
 | GET | `/perfil/recepcao` | recepção | `{id, nome, telefone, permissoes: [...]}`; o app usa `permissoes` só para mostrar/esconder ações (o backend decide). Outros perfis: 403 `Acesso não permitido para este perfil` | ✅ |
 | PUT | `/perfil/recepcao` | recepção | `{nome, telefone}` → mesma resposta; não altera permissões | ✅ |
-| PUT | `/perfil/email` | 🔑 | Troca e-mail (400 se já existe) | ✅ |
-| PUT | `/perfil/senha` | 🔑 | Troca senha (401 se senha atual errada) | ✅ |
+| PUT | `/perfil/email` | 🔑 | `{email, senha_atual}`; 400 `Senha atual incorreta` ou `E-mail já cadastrado`; conta ligada ao Google → 409 `Sua conta entra pelo Google. O e-mail não pode ser alterado aqui`. Verificação ligada: não troca, envia código ao novo endereço → `{mensagem, verificacao_pendente: true}` (429/503 possíveis). Desligada: troca na hora, `verificacao_pendente: false` + `access_token`, `token_type` novos | ✅ |
+| POST | `/perfil/email/confirmar` | 🔑 | `{codigo}` → troca o e-mail; resposta com `access_token` e `token_type` novos (regrava o cookie). 409 se a conta é do Google; 400 `Código inválido ou expirado` ou `E-mail já cadastrado` | ✅ |
+| PUT | `/perfil/senha` | 🔑 | Troca senha (401 se senha atual errada). Encerra as outras sessões; resposta com `access_token` e `token_type` novos (regrava o cookie) | ✅ |
 | PUT | `/perfil/foto` | 🔑 | Upload jpg/png ≤ 5 MB (multipart `arquivo`) para o Cloudinary; apaga a foto anterior; resposta `{mensagem}` — a URL nova vem em `GET /perfil` | ✅ |
 | GET | `/perfil/foto` | 🔑 | 307 para a URL do Cloudinary; foto local legada (caminho em disco) é servida como arquivo; 404 sem foto | — |
 | DELETE | `/perfil/foto` | 🔑 | Remove a foto (Cloudinary ou disco) e zera `foto`/`foto_public_id`; 404 sem foto | ✅ |
@@ -150,7 +161,7 @@ Coluna **App**: ✅ já usado pelo frontend (`frontend/src/services`) · — nã
 | Token válido de usuário apagado | 500 | 401 `Usuário não encontrado` |
 | Usuário `professor`/`aluno` sem linha de perfil, em rota protegida por perfil | 200 (com ids errados) · 404 em `/perfil/professor` e `/perfil/aluno` | 403 com a mensagem do perfil errado |
 | `GET /treino/hoje/{ficha_id}` | 500 sempre | funciona |
-| Posse de ficha/histórico | comparava `users.id` | compara `professores.id` / `alunos.id` (ver [[Database]]) |
+| Posse de ficha/histórico | comparava `users.id` | compara `professores.id` / `alunos.id` (ver [Database](Database.md)) |
 
 ## Mudanças de contrato: autenticação e perfil
 
@@ -192,6 +203,21 @@ Aditivas, exceto o escopo do professor (intencional, ADR-033).
 | `treino.dia_semana`, item `observacao`, exercício `instrucoes`/`criado_por_professor_id`, avaliação (9 circunferências) | — | campos opcionais |
 | Ficha, treino, item, exercício | só professor | admin também lê e edita (não cria ficha) |
 
+## Mudanças de contrato: e-mail verificado e Google
+
+| Situação | Antes | Depois |
+|---|---|---|
+| `UsuarioResposta` (`GET /perfil`, `POST /cadastro`) e itens de `/gestao/alunos` | — | + `email_verificado` |
+| `POST /login` | — | novo 403 `E-mail não verificado` |
+| `POST /gestao/alunos/{id}/aprovar` | aprovava qualquer pendente | exige e-mail confirmado |
+| `PUT /perfil/email` | trocava na hora | com a verificação ligada, exige confirmação por código |
+| Contas criadas por admin ou recepção | — | nascem não verificadas; o código é pedido no primeiro acesso |
+| E-mail de professor ou recepcionista alterado pelo admin | — | volta a exigir confirmação e perde o vínculo com o Google |
+| `PUT /perfil/email` | `{email}` | `{email, senha_atual}`; bloqueado para conta do Google |
+| `PUT /perfil/senha` e confirmação de e-mail | só `mensagem` | + `access_token`, `token_type` |
+| `GET /perfil` | — | + `google_vinculado` |
+| Senha nova | qualquer tamanho (6 na gestão) | 8 caracteres a 72 bytes |
+
 ## Variáveis de ambiente que afetam a API
 
 | Variável | Padrão | Efeito |
@@ -201,6 +227,10 @@ Aditivas, exceto o escopo do professor (intencional, ADR-033).
 | `COOKIE_SECURE` | `false` | `Secure` do cookie `fitflow_sessao` (use `true` em HTTPS) |
 | `COOKIE_SAMESITE` | `lax` | `lax`, `strict` ou `none`; `none` sem `COOKIE_SECURE=true` impede a inicialização |
 | `APP_TIMEZONE` | `America/Sao_Paulo` | fuso de `/treino/hoje/{ficha_id}` e das datas geradas pelo servidor |
+| `EMAIL_VERIFICACAO` | `true` | `false` (só desenvolvimento e testes): contas nascem verificadas e nada é enviado |
+| `BREVO_API_KEY`, `EMAIL_REMETENTE` | vazio | envio dos códigos pela API da Brevo; sem eles, com a verificação ligada, o envio responde 503 |
+| `EMAIL_REMETENTE_NOME` | `FitFlow` | nome exibido no e-mail |
+| `GOOGLE_CLIENT_IDS` | vazio | IDs de cliente aceitos (separados por vírgula); vazio → `/login/google` responde 503 |
 
 Admin inicial: `python -m app.scripts.criar_admin --email X [--senha Y]` (dentro de `backend/`).
 
@@ -219,11 +249,12 @@ Perfis: 🛡️ admin · 🧾 recepção (`users.tipo="recepcao"`) · 🧾\* rec
 
 | Método | Rota | Perfil | Descrição |
 |---|---|---|---|
-| GET | `/gestao/alunos` | 🛡️ 🧾 | Paginado. Filtros: `busca` (nome, e-mail, telefone, CPF), `situacao` (`vigente\|vencendo\|vencida\|sem_matricula\|pendente\|desativado\|inadimplente`, outro valor → 422), `professor_id` (`0` = sem professor), `plano_id` (matrícula ativa). Item: `id, nome, email, telefone, foto, ativo, status_cadastro, professor{id,nome}\|null, plano_atual{id,nome}\|null, data_vencimento, situacao, inadimplente, criado_em` |
+| GET | `/gestao/alunos` | 🛡️ 🧾 | Paginado. Filtros: `busca` (nome, e-mail, telefone, CPF), `situacao` (`vigente\|vencendo\|vencida\|sem_matricula\|pendente\|desativado\|inadimplente`, outro valor → 422), `professor_id` (`0` = sem professor), `plano_id` (matrícula ativa). Item: `id, nome, email, telefone, foto, ativo, email_verificado, status_cadastro, professor{id,nome}\|null, plano_atual{id,nome}\|null, data_vencimento, situacao, inadimplente, criado_em` |
 | GET | `/gestao/alunos/{id}` | 🛡️ 🧾 | Item + `cpf, endereco, observacoes, data_nascimento, restricao_acesso, codigo_acesso, matricula_atual{id,plano,data_inicio,data_vencimento,valor,situacao}\|null, aprovado_em`. 404 `Aluno não encontrado` |
 | POST | `/gestao/alunos` | 🧾\* `cadastrar_aluno` | `email, senha(≥6), nome, telefone, data_nascimento, cpf?, endereco?, observacoes?, professor_id?` (só admin; recepção → 403 `Permissão insuficiente`). Nasce `aprovado`. 400 `E-mail já cadastrado` / `CPF já cadastrado`; 404 `Professor não encontrado`; 422 `Professor inativo` |
 | PUT | `/gestao/alunos/{id}` | 🧾\* `editar_aluno` | `nome, telefone, data_nascimento, cpf, endereco, observacoes`. 400 `CPF já cadastrado` (CPF: só dígitos, 11, com dígitos verificadores; aceita máscara e grava normalizado; inválido → 422 `CPF inválido`) |
-| POST | `/gestao/alunos/{id}/aprovar` · `/recusar` | 🧾\* `aprovar_aluno` | Só de `pendente`; senão 409 `Cadastro não está pendente` |
+| POST | `/gestao/alunos/{id}/aprovar` · `/recusar` | 🧾\* `aprovar_aluno` | Só de `pendente`; senão 409 `Cadastro não está pendente`. Aprovar aluno sem e-mail confirmado → 409 `O aluno ainda não confirmou o e-mail` |
+| PUT | `/gestao/alunos/{id}/email` | 🧾\* `editar_aluno` | `{email}`: corrige e-mail digitado errado. 409 `O e-mail já foi confirmado pelo aluno`; recepção em aluno com ficha, sessão, histórico ou avaliação → 403 `Só o administrador pode corrigir o e-mail de aluno com histórico`; 400 `E-mail já cadastrado`. Invalida códigos e grava auditoria `aluno.corrigir_email` |
 | GET | `/gestao/alunos/{id}/matriculas` · `/pagamentos` | 🛡️ 🧾 | Histórico (lista simples, mais recentes primeiro) |
 | GET | `/gestao/alunos/{id}/acessos` | 🛡️ 🧾 | Paginado |
 | PUT | `/admin/alunos/{id}/status` | 🛡️ | `{ativo}` — desativar corta o acesso na próxima requisição |

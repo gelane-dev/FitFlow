@@ -1,8 +1,12 @@
+import { Href, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { BotaoSeta } from '@/components/admin/BotaoSeta';
 import { LinkAluno } from '@/components/admin/LinkAluno';
 import { SecaoAdmin } from '@/components/admin/SecaoAdmin';
+import { recortarInicioVazio } from '@/components/admin/series';
+import { TotaisFinanceiros } from '@/components/admin/TotaisFinanceiros';
 import { DialogoPagamento } from '@/components/gestao/DialogoPagamento';
 import { ListaPagamentosGestao } from '@/components/gestao/ListaPagamentosGestao';
 import { Botao } from '@/components/ui/Botao';
@@ -11,9 +15,7 @@ import { Chip } from '@/components/ui/Chip';
 import { ConteudoLargo, Grade } from '@/components/ui/ConteudoLargo';
 import { EstadoErro } from '@/components/ui/EstadoErro';
 import { GraficoBarras } from '@/components/ui/GraficoBarras';
-import { Indicador } from '@/components/ui/Indicador';
 import { Tela } from '@/components/ui/Tela';
-import { TituloSecao } from '@/components/ui/TituloSecao';
 import { useLarguraTela } from '@/components/ui/useLarguraTela';
 import { POR_PAGINA_PAGAMENTOS, useAdminFinanceiro, useAdminPagamentos } from '@/hooks/useAdminFinanceiro';
 import { useGestaoAcoesFinanceiras } from '@/hooks/useGestaoAcoesFinanceiras';
@@ -35,7 +37,7 @@ const moedaGrafico = (valor: number) => formatarMoeda(valor.toFixed(2));
 
 /** Financeiro: período, totais, gráficos e lista de pagamentos com estorno. */
 export default function FinanceiroAdmin() {
-  const { ehMedio } = useLarguraTela();
+  const { ehMedio, ehLargo } = useLarguraTela();
   const fin = useAdminFinanceiro();
   const pagamentos = useAdminPagamentos(fin.periodo);
   const [estornando, setEstornando] = useState<PagamentoResposta | null>(null);
@@ -53,94 +55,64 @@ export default function FinanceiroAdmin() {
   const ehMesAtual = fin.periodo.inicio === periodoDoMes().inicio;
   const dados = fin.financeiro;
 
+  const porMes = recortarInicioVazio(fin.graficos?.porMes ?? []);
+
+  const periodo = (
+    <View style={[estilos.periodo, !ehLargo && estilos.periodoEstreito]} accessibilityRole="toolbar" accessibilityLabel="Período">
+      <BotaoSeta icone="chevron-back" rotulo="Mês anterior" onPress={() => fin.mudarMes(-1)} testID="periodo-anterior" />
+      <Text style={estilos.periodoTexto} testID="periodo-rotulo" accessibilityLiveRegion="polite">
+        {rotuloPeriodo(fin.periodo)}
+      </Text>
+      <BotaoSeta icone="chevron-forward" rotulo="Próximo mês" onPress={() => fin.mudarMes(1)} testID="periodo-proximo" />
+      {!ehMesAtual ? (
+        <Botao variante="fantasma" tamanho="medio" larguraTotal={false} onPress={fin.voltarAoMesAtual} testID="periodo-atual">
+          Mês atual
+        </Botao>
+      ) : null}
+    </View>
+  );
+
   return (
     <Tela abas aoAtualizar={aoAtualizar} atualizando={atualizando} testID="financeiro-admin">
       <ConteudoLargo>
-        <CabecalhoGrande rotulo="Administração" titulo="Financeiro" />
-
-        <View style={estilos.periodo} accessibilityRole="toolbar" accessibilityLabel="Período">
-          <Botao variante="secundario" tamanho="medio" icone="chevron-back" larguraTotal={false} onPress={() => fin.mudarMes(-1)} accessibilityLabel="Mês anterior" testID="periodo-anterior">
-            {''}
-          </Botao>
-          <Text style={estilos.periodoTexto} testID="periodo-rotulo" accessibilityLiveRegion="polite">
-            {rotuloPeriodo(fin.periodo)}
-          </Text>
-          <Botao variante="secundario" tamanho="medio" icone="chevron-forward" larguraTotal={false} onPress={() => fin.mudarMes(1)} accessibilityLabel="Próximo mês" testID="periodo-proximo">
-            {''}
-          </Botao>
-          {!ehMesAtual ? (
-            <Botao variante="fantasma" tamanho="medio" larguraTotal={false} onPress={fin.voltarAoMesAtual} testID="periodo-atual">
-              Mês atual
-            </Botao>
-          ) : null}
-        </View>
+        <CabecalhoGrande rotulo="Administração" titulo="Financeiro" direita={ehLargo ? periodo : undefined} />
+        {ehLargo ? null : periodo}
 
         {fin.erro && !dados ? (
           <EstadoErro mensagem={fin.erro} aoTentarNovamente={fin.recarregar} />
         ) : (
-          <>
-            <Grade colunas={ehMedio ? 4 : 2} espaco={12}>
-              <Indicador rotulo="Recebido no período" valor={formatarMoeda(dados?.recebido_periodo)} icone="cash-outline" carregando={semDados} testID="fin-recebido" />
-              <Indicador rotulo="Pendente (total)" valor={formatarMoeda(dados?.pendente_total)} icone="time-outline" carregando={semDados} testID="fin-pendente" />
-              <Indicador rotulo="Vencido (total)" valor={formatarMoeda(dados?.vencido_total)} icone="alert-circle-outline" carregando={semDados} testID="fin-vencido" />
-              <Indicador
-                rotulo="Inadimplentes"
-                valor={dados ? String(dados.inadimplentes) : '—'}
-                icone="people-outline"
-                carregando={semDados}
-                aoPressionar={() => pagamentos.definirFiltros({ somenteInadimplentes: true, status: null })}
-                testID="fin-inadimplentes"
-              />
-            </Grade>
-
-            <Grade colunas={ehMedio ? 2 : 1} espaco={16}>
-              <SecaoAdmin titulo="Recebido por mês" subtitulo="Valores recebidos nos últimos 12 meses (R$)" carregando={semDados} testID="grafico-recebido-mes">
-                {fin.graficos ? (
-                  <GraficoBarras
-                    dados={fin.graficos.porMes}
-                    rotulo="Recebido por mês"
-                    orientacao={ehMedio ? 'vertical' : 'horizontal'}
-                    formatarValor={ehMedio ? formatarMoedaCompacta : moedaGrafico}
-                    mensagemVazio="Nenhum recebimento no período." testID="barras-recebido-mes" />
-                ) : null}
-              </SecaoAdmin>
-              <SecaoAdmin titulo="Recebido por forma" subtitulo="No período selecionado (R$)" carregando={semDados} testID="grafico-recebido-forma">
-                {fin.graficos ? (
-                  <GraficoBarras
-                    dados={fin.graficos.porForma}
-                    rotulo="Recebido por forma de pagamento"
-                    orientacao="horizontal"
-                    formatarValor={moedaGrafico}
-                    mensagemVazio="Nenhum recebimento no período."
-                    testID="barras-recebido-forma"
-                  />
-                ) : null}
-              </SecaoAdmin>
-            </Grade>
-          </>
+          <TotaisFinanceiros
+            dados={dados}
+            carregando={semDados}
+            aoVerInadimplentes={() => router.navigate('/admin/alunos?situacao=inadimplente' as Href)}
+          />
         )}
 
-        <TituloSecao titulo="Pagamentos do período" />
-        <View style={estilos.filtros}>
-          {FILTROS_STATUS.map((f) => (
+        <View style={estilos.cabecalhoLista}>
+          <Text style={estilos.titulo} accessibilityRole="header">
+            Pagamentos do período
+          </Text>
+          <View style={estilos.filtros}>
+            {FILTROS_STATUS.map((f) => (
+              <Chip
+                key={f.valor}
+                rotulo={f.rotulo}
+                selecionado={pagamentos.filtros.status === f.valor}
+                onPress={() =>
+                  pagamentos.definirFiltros({
+                    status: pagamentos.filtros.status === f.valor ? null : f.valor,
+                    somenteInadimplentes: false,
+                  })
+                }
+              />
+            ))}
             <Chip
-              key={f.valor}
-              rotulo={f.rotulo}
-              selecionado={pagamentos.filtros.status === f.valor}
-              onPress={() =>
-                pagamentos.definirFiltros({
-                  status: pagamentos.filtros.status === f.valor ? null : f.valor,
-                  somenteInadimplentes: false,
-                })
-              }
+              rotulo="Inadimplentes"
+              icone="alert-circle-outline"
+              selecionado={pagamentos.filtros.somenteInadimplentes}
+              onPress={() => pagamentos.definirFiltros({ somenteInadimplentes: !pagamentos.filtros.somenteInadimplentes, status: null })}
             />
-          ))}
-          <Chip
-            rotulo="Inadimplentes"
-            icone="alert-circle-outline"
-            selecionado={pagamentos.filtros.somenteInadimplentes}
-            onPress={() => pagamentos.definirFiltros({ somenteInadimplentes: !pagamentos.filtros.somenteInadimplentes, status: null })}
-          />
+          </View>
         </View>
 
         <ListaPagamentosGestao
@@ -156,7 +128,7 @@ export default function FinanceiroAdmin() {
           renderAcoes={(p) =>
             p.status === 'pago' ? (
               <Botao
-                variante="perigo"
+                variante="secundario"
                 tamanho="medio"
                 icone="return-up-back"
                 larguraTotal={false}
@@ -174,6 +146,36 @@ export default function FinanceiroAdmin() {
           pagina={pagamentos.filtros.pagina}
           aoMudarPagina={pagamentos.mudarPagina}
         />
+        {dados ? (
+          <View style={estilos.graficos}>
+            <Grade colunas={ehMedio ? 2 : 1} espaco={16}>
+              <SecaoAdmin titulo="Recebido por mês" subtitulo="Últimos meses até hoje (R$)" carregando={semDados} testID="grafico-recebido-mes">
+                {fin.graficos ? (
+                  <GraficoBarras
+                    dados={porMes}
+                    rotulo="Recebido por mês"
+                    orientacao={ehMedio ? 'vertical' : 'horizontal'}
+                    formatarValor={ehMedio ? formatarMoedaCompacta : moedaGrafico}
+                    mensagemVazio="Nenhum recebimento no período."
+                    testID="barras-recebido-mes"
+                  />
+                ) : null}
+              </SecaoAdmin>
+              <SecaoAdmin titulo="Recebido por forma" subtitulo="No período selecionado (R$)" carregando={semDados} testID="grafico-recebido-forma">
+                {fin.graficos ? (
+                  <GraficoBarras
+                    dados={fin.graficos.porForma}
+                    rotulo="Recebido por forma de pagamento"
+                    orientacao="horizontal"
+                    formatarValor={moedaGrafico}
+                    mensagemVazio="Nenhum recebimento no período."
+                    testID="barras-recebido-forma"
+                  />
+                ) : null}
+              </SecaoAdmin>
+            </Grade>
+          </View>
+        ) : null}
       </ConteudoLargo>
 
       <DialogoPagamento
@@ -194,9 +196,11 @@ export default function FinanceiroAdmin() {
 }
 
 const estilos = StyleSheet.create({
-  periodo: { flexDirection: 'row', alignItems: 'center', gap: espacamento.sm, marginBottom: espacamento.lg },
+  periodo: { flexDirection: 'row', alignItems: 'center', gap: espacamento.sm },
+  periodoEstreito: { marginBottom: espacamento.lg },
   periodoTexto: { ...tipografia.subtitulo, color: cores.texto, minWidth: 96, textAlign: 'center', textTransform: 'capitalize' },
-  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm, marginBottom: espacamento.md },
-  situacao: { gap: 4 },
-  motivo: { ...tipografia.legenda, color: cores.textoSecundario },
+  cabecalhoLista: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espacamento.md, marginBottom: espacamento.md },
+  titulo: { ...tipografia.subtitulo, color: cores.texto },
+  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm },
+  graficos: { marginTop: espacamento.xxl },
 });

@@ -3,19 +3,22 @@ import argparse
 import getpass
 import sys
 
-from sqlalchemy import select
-
 from ..core.seguranca import criar_hash
 from ..core.tempo import agora_naive
 from ..database import SessionLocal
 from ..models import User
+from ..schemas.senha import validar_senha_nova
+from ..services.contas import buscar_por_email
 
 
 def criar_admin(db, email: str, senha: str) -> User:
-    if db.scalar(select(User).where(User.email == email)):
+    validar_senha_nova(senha)
+
+    if buscar_por_email(db, email):
         raise ValueError("E-mail já cadastrado")
 
-    admin = User(email=email, senha=criar_hash(senha), tipo="admin", criado_em=agora_naive())
+    admin = User(email=email, senha=criar_hash(senha), tipo="admin",
+                 email_verificado=True, criado_em=agora_naive())
     db.add(admin)
     db.commit()
     db.refresh(admin)

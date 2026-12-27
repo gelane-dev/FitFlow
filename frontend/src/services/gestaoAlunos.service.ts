@@ -84,6 +84,11 @@ export async function aprovarAluno(id: number): Promise<GestaoAlunoDetalhe> {
   return resposta.data;
 }
 
+/** Só para aluno com e-mail ainda não confirmado (409 caso contrário). */
+export async function corrigirEmailAluno(id: number, email: string): Promise<void> {
+  await api.put(`/gestao/alunos/${id}/email`, { email });
+}
+
 export async function recusarAluno(id: number): Promise<GestaoAlunoDetalhe> {
   const resposta = await api.post<GestaoAlunoDetalhe>(
     `/gestao/alunos/${id}/recusar`

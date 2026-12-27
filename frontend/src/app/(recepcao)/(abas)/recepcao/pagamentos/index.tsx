@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DialogoPagamento } from '@/components/gestao/DialogoPagamento';
@@ -7,15 +7,16 @@ import { Botao } from '@/components/ui/Botao';
 import { CabecalhoGrande } from '@/components/ui/CabecalhoGrande';
 import { Chip } from '@/components/ui/Chip';
 import { CampoData } from '@/components/ui/CampoData';
-import { ConteudoLargo, Grade } from '@/components/ui/ConteudoLargo';
+import { ConteudoLargo } from '@/components/ui/ConteudoLargo';
 import { Tela } from '@/components/ui/Tela';
+import { useLarguraTela } from '@/components/ui/useLarguraTela';
 import { useGestaoAcoesFinanceiras } from '@/hooks/useGestaoAcoesFinanceiras';
 import { useRecarregarNoFoco } from '@/hooks/useRecarregarNoFoco';
 import { FiltroPagamento, POR_PAGINA_PAGAMENTOS, useRecepcaoPagamentos } from '@/hooks/useRecepcaoPagamentos';
 import { useRecepcaoPermissoes } from '@/hooks/useRecepcaoPermissoes';
 import { cores } from '@/theme';
 import type { PagamentoResposta } from '@/types/gestao.types';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const CHIPS = [
   { valor: 'pendente', rotulo: 'Pendentes' },
@@ -31,6 +32,19 @@ export default function PagamentosRecepcao() {
   const [receber, setReceber] = useState<PagamentoResposta | null>(null);
 
   useRecarregarNoFoco(lista.recarregar);
+
+  const { ehLargo } = useLarguraTela();
+
+  // Atalho do painel chega como ?filtro=...; aplica e limpa para o próximo toque valer de novo.
+  const { filtro: filtroInicial } = useLocalSearchParams<{ filtro?: string }>();
+  const { setFiltro } = lista;
+
+  useEffect(() => {
+    if (filtroInicial) {
+      setFiltro(filtroInicial as FiltroPagamento);
+      router.setParams({ filtro: '' });
+    }
+  }, [filtroInicial, setFiltro]);
 
   const podeReceber = pode('registrar_pagamento');
 
@@ -61,28 +75,34 @@ export default function PagamentosRecepcao() {
       <CabecalhoGrande rotulo="Financeiro" titulo="Pagamentos" />
 
       <ConteudoLargo>
-        <View style={estilos.chips} testID="filtros-pagamentos">
-          {CHIPS.map((c) => (
-            <Chip
-              key={c.valor}
-              rotulo={c.rotulo}
-              selecionado={lista.filtro === c.valor}
-              onPress={() => lista.setFiltro(lista.filtro === c.valor ? null : (c.valor as FiltroPagamento))}
-              testID={`filtro-chip-${c.valor}`}
-            />
-          ))}
-        </View>
+        <View style={ehLargo ? estilos.filtros : undefined}>
+          <View style={[estilos.chips, ehLargo && estilos.chipsLargo]} testID="filtros-pagamentos">
+            {CHIPS.map((c) => (
+              <Chip
+                key={c.valor}
+                rotulo={c.rotulo}
+                selecionado={lista.filtro === c.valor}
+                onPress={() => lista.setFiltro(lista.filtro === c.valor ? null : (c.valor as FiltroPagamento))}
+                testID={`filtro-chip-${c.valor}`}
+              />
+            ))}
+          </View>
 
-        <Grade colunas={2} espaco={12}>
-          <CampoData rotulo="De" value={lista.inicio} onChangeData={(t) => lista.setInicio(t)} testID="filtro-inicio" />
-          <CampoData
-            rotulo="Até"
-            value={lista.fim}
-            onChangeData={(t) => lista.setFim(t)}
-            erro={lista.periodoInvalido ? 'A data final deve ser depois da inicial.' : null}
-            testID="filtro-fim"
-          />
-        </Grade>
+          <View style={[estilos.periodo, ehLargo && estilos.periodoLargo]}>
+            <View style={estilos.data}>
+              <CampoData rotulo="Vence de" value={lista.inicio} onChangeData={(t) => lista.setInicio(t)} testID="filtro-inicio" />
+            </View>
+            <View style={estilos.data}>
+              <CampoData
+                rotulo="Até"
+                value={lista.fim}
+                onChangeData={(t) => lista.setFim(t)}
+                erro={lista.periodoInvalido ? 'A data final deve ser depois da inicial.' : null}
+                testID="filtro-fim"
+              />
+            </View>
+          </View>
+        </View>
 
         <ListaPagamentosGestao
           pagamentos={lista.pagamentos}
@@ -96,6 +116,7 @@ export default function PagamentosRecepcao() {
             </View>
           )}
           renderAcoes={renderAcoes}
+          cartaoCompacto
           vazio={{ titulo: 'Nenhum pagamento encontrado', descricao: 'Ajuste os filtros.' }}
           total={lista.total}
           tamanhoPagina={POR_PAGINA_PAGAMENTOS}
@@ -116,7 +137,12 @@ export default function PagamentosRecepcao() {
 }
 
 const estilos = StyleSheet.create({
+  filtros: { flexDirection: 'row', alignItems: 'flex-end', gap: 24 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  chipsLargo: { flex: 1, marginBottom: 27 },
+  periodo: { flexDirection: 'row', gap: 12 },
+  periodoLargo: { width: 420 },
+  data: { flex: 1, minWidth: 0 },
   nome: { color: cores.texto, fontSize: 15, fontWeight: '600' },
   sub: { color: cores.textoSecundario, fontSize: 12 },
   acoes: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },

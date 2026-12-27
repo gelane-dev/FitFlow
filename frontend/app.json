@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitFlow",
     "slug": "frontend",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "appacademiamobile",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.fitflow.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -38,7 +38,13 @@
       "expo-secure-store",
       "expo-font",
       "expo-video",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.preencher-com-o-client-id-ios"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

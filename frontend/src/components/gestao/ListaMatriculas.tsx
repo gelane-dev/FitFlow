@@ -24,7 +24,7 @@ export function ListaMatriculas({ matriculas, carregando, erro, aoTentarNovament
   if (carregando && matriculas.length === 0) return <SkeletonLista linhas={2} />;
   if (erro) return <EstadoErroSecao mensagem={erro} aoTentarNovamente={aoTentarNovamente} testID={`${testID}-erro`} />;
   if (matriculas.length === 0) {
-    return <EstadoVazio icone="document-text-outline" titulo="Nenhuma matrícula registrada" />;
+    return <EstadoVazio compacto icone="document-text-outline" titulo="Nenhuma matrícula registrada" />;
   }
 
   return (

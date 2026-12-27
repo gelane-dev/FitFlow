@@ -1,13 +1,8 @@
----
-tags: [fitflow, decisoes, adr]
-atualizado: 2026-10-30
----
-
 # Decisões arquiteturais (ADR)
 
-Relacionados: [[Architecture]]
+Relacionados: [Architecture](Architecture.md)
 
-Formato: contexto → decisão → consequências. Status: **aceita** ou **substituída**.
+Formato: contexto → decisão → consequências. Status: **aceita** ou **substituída**. Os números 008 e 009 tratavam de organização interna e foram retirados.
 
 ---
 
@@ -48,19 +43,10 @@ Formato: contexto → decisão → consequências. Status: **aceita** ou **subst
 **Status:** aceita.
 **Decisão:** `ativo=False` para exercício, ficha, treino e item com histórico; leituras sempre filtram ativos.
 
-## ADR-008 Vault do Obsidian em `docs/`
-**Status:** aceita.
-**Contexto:** o repositório não tinha vault configurado. Usar a raiz como vault indexaria `node_modules` e código.
-**Decisão:** vault em `docs/`; `.obsidian/workspace*.json` ignorado no git.
-
-## ADR-009 Fluxo de trabalho: implementação, revisão de código e QA
-**Status:** aceita.
-**Decisão:** cada tarefa é planejada, implementada com testes, passa por revisão de código (que não altera o código) e por QA (execução dos testes e validação dos fluxos) antes de ser considerada concluída. Se a revisão ou o QA reprovar, a tarefa volta para a implementação.
-
 ## ADR-010 Correção do bug de IDs sem migração de dados
 **Status:** aceita (30/10/2026).
 **Contexto:** `verificar_professor`/`verificar_aluno` retornavam `User`, e os routers usavam `user.id` como id de perfil (FKs para `professores.id`/`alunos.id`). Só funcionava quando os ids coincidiam.
-**Decisão:** as dependências passam a retornar `Professor`/`Aluno`. Usuário com tipo certo sem linha de perfil → 403. Dados existentes **não** são migrados automaticamente; SQL de diagnóstico em [[Database#⚠️ Diagnóstico de dados — bug de IDs (já corrigido)]].
+**Decisão:** as dependências passam a retornar `Professor`/`Aluno`. Usuário com tipo certo sem linha de perfil → 403. Dados existentes **não** são migrados automaticamente.
 **Consequências:** testes rodam com ids divergentes e `PRAGMA foreign_keys=ON`.
 
 ## ADR-011 Remover rota duplicada de detalhe de exercício
@@ -180,6 +166,7 @@ Formato: contexto → decisão → consequências. Status: **aceita** ou **subst
 **Rota /perfil:** o mesmo path existe em `(professor)/(abas)/perfil.tsx` e `(aluno)/(abas)/perfil.tsx`. Funciona porque o `Stack.Protected` deixa só um grupo ativo por perfil (verificado no E2E-07 e E2E-10).
 **Web:** o react-native-screens não esconde abas inativas; `CenaAba` (via `screenLayout`) aplica `display: none` nelas.
 **Consequências:** o E2E passa a navegar pelas abas (`testID` `aba-<Rótulo>`, `botao-voltar`, `botao-sair`); as telas antigas continuam funcionando enquanto são migradas para os componentes de `ui` (`Button` e `Input` viraram wrappers de `Botao` e do campo com tokens).
+**Adendo:** no admin, Planos, Matrículas, Configurações e Auditoria passaram para o grupo `(abas)`: aparecem na barra lateral no desktop e, no celular, abrem por "Mais" como telas cheias, sem a barra.
 
 ## ADR-032 Gráficos de linha com react-native-svg
 **Status:** aceita (07/11/2026).
@@ -235,3 +222,8 @@ Formato: contexto → decisão → consequências. Status: **aceita** ou **subst
 **Status:** aceita (21/12/2026).
 **Decisão:** o app usa `expo-updates` (dependência nova) e o APK do perfil `apk` escuta o canal `production`. O workflow `.github/workflows/app-update.yml` publica a cada push na `main` que altere `frontend/`, depois de typecheck, lint e testes, usando o secret `EXPO_TOKEN`. A `runtimeVersion` segue `expo.version` (política `appVersion`): uma atualização só chega aos APKs com a mesma versão. Mudança nativa (biblioteca nativa, permissão, ícone, splash, plugin, SDK) exige aumentar `expo.version` e `android.versionCode` e gerar um APK novo.
 **Motivo:** entregar mudanças de tela sem reinstalar o APK. Limitação aceita: o aparelho baixa a atualização ao abrir o app e a aplica na abertura seguinte.
+
+## ADR-042 E-mail verificado e login com Google
+**Status:** aceita (26/12/2026).
+**Decisão:** ninguém usa o sistema com um e-mail que não é seu. A posse é provada por um código de 6 dígitos enviado ao e-mail ou pela conta Google (contrato em `docs/API.md`). O envio usa a API HTTP da Brevo, porque o Render gratuito bloqueia as portas SMTP. Dependências novas no backend: `google-auth==2.63.7` (valida assinatura, audiência, emissor e validade do `id_token` com as chaves públicas do Google, sem implementar isso à mão) e `requests==2.34.2` (transporte usado pelo `google-auth` e cliente HTTP do envio pela Brevo). No app, a dependência nova `@react-native-google-signin/google-signin` faz o login nativo do Google no Android e iOS; por ter código nativo, exige APK novo (versão 1.2.0, ADR-041). O login com Google vale só para alunos: o e-mail da equipe é digitado por terceiros e a migração marca a equipe como verificada sem prova, então o dono de um Gmail digitado errado poderia entrar como admin ou recepção. Sessões: o JWT leva `users.versao_sessao`, que sobe na troca de senha ou de e-mail, ao assumir uma conta e na desativação, derrubando os tokens anteriores sem precisar de lista de revogação (complementa o ADR-015). Trocar o e-mail exige a senha atual e não vale para conta ligada ao Google; a recepção só corrige e-mail de aluno sem dados de treino. Senhas novas têm de 8 caracteres a 72 bytes (limite do bcrypt). `criar_demo` só roda em banco local. Só o HMAC do código é gravado. A verificação pode ser desligada com `EMAIL_VERIFICACAO=false` em desenvolvimento e testes.
+**Motivo:** impedir cadastro com e-mail de terceiros e permitir entrar sem criar senha. Limitações aceitas: cadastro e troca de e-mail dependem da Brevo (cota diária no plano grátis); conta criada pelo Google recebe uma senha aleatória, então entra só pelo Google; alunos já cadastrados precisam confirmar o e-mail no próximo acesso, com o app novo.

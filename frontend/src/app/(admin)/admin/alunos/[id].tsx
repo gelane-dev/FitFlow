@@ -143,7 +143,6 @@ export default function DetalheAlunoAdmin() {
 
         <View style={estilos.grade}>
           <Grade colunas={ehMedio ? 2 : 1} espaco={16}>
-            <SecaoDadosAluno aluno={aluno} />
             <SecaoAdmin titulo="Matrícula atual" testID="aluno-matricula">
               <CartaoMatricula
                 matricula={matriculaAtual}
@@ -154,13 +153,6 @@ export default function DetalheAlunoAdmin() {
                 aoAlterarPlano={() => setModoMatricula('alterar')}
                 aoCancelar={() => setModoMatricula('cancelar')}
               />
-            </SecaoAdmin>
-
-            <SecaoProfessorAluno aluno={aluno} professores={d.professores} processando={d.processando} aoTrocar={d.trocarProfessor} />
-            <SecaoRestricaoAluno aluno={aluno} processando={d.processando} aoAlterar={d.alterarRestricao} />
-
-            <SecaoAdmin titulo="Histórico de matrículas" testID="aluno-historico-matriculas">
-              <ListaMatriculas matriculas={d.matriculas} carregando={d.secaoMatriculas.carregando} erro={d.secaoMatriculas.erro} aoTentarNovamente={d.secaoMatriculas.recarregar} />
             </SecaoAdmin>
 
             <SecaoAdmin
@@ -177,6 +169,14 @@ export default function DetalheAlunoAdmin() {
                 aoRegistrar={(p) => setDialogoPagamento({ modo: 'registrar', pagamento: p })}
                 aoEstornar={(p) => setDialogoPagamento({ modo: 'estornar', pagamento: p })}
               />
+            </SecaoAdmin>
+
+            <SecaoDadosAluno aluno={aluno} />
+            <SecaoProfessorAluno aluno={aluno} professores={d.professores} processando={d.processando} aoTrocar={d.trocarProfessor} />
+            <SecaoRestricaoAluno aluno={aluno} processando={d.processando} aoAlterar={d.alterarRestricao} />
+
+            <SecaoAdmin titulo="Histórico de matrículas" testID="aluno-historico-matriculas">
+              <ListaMatriculas matriculas={d.matriculas} carregando={d.secaoMatriculas.carregando} erro={d.secaoMatriculas.erro} aoTentarNovamente={d.secaoMatriculas.recarregar} />
             </SecaoAdmin>
 
             <SecaoAdmin titulo="Entradas" subtitulo={`Últimas 10 de ${d.totalAcessos}`} testID="aluno-entradas">
@@ -196,9 +196,11 @@ export default function DetalheAlunoAdmin() {
               erro={d.secaoFrequencia.erro}
               aoTentarNovamente={d.secaoFrequencia.recarregar}
             />
-
-            <SecoesAcompanhamentoAluno fichas={leitura.fichas} evolucao={leitura.evolucao} avaliacoes={leitura.avaliacoes} />
           </Grade>
+        </View>
+
+        <View style={estilos.grade}>
+          <SecoesAcompanhamentoAluno fichas={leitura.fichas} evolucao={leitura.evolucao} avaliacoes={leitura.avaliacoes} />
         </View>
       </ConteudoLargo>
 

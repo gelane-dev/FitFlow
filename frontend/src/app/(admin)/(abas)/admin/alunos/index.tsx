@@ -1,12 +1,12 @@
-import { Href, router } from 'expo-router';
-import { useMemo } from 'react';
+import { Href, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ListaAlunosGestao } from '@/components/gestao/ListaAlunosGestao';
 import { Botao } from '@/components/ui/Botao';
 import { CabecalhoGrande } from '@/components/ui/CabecalhoGrande';
 import { CampoSelecao } from '@/components/ui/CampoSelecao';
-import { ConteudoLargo, Grade } from '@/components/ui/ConteudoLargo';
+import { ConteudoLargo } from '@/components/ui/ConteudoLargo';
 import { Tela } from '@/components/ui/Tela';
 import { useLarguraTela } from '@/components/ui/useLarguraTela';
 import { FILTRO_SEM_PROFESSOR, POR_PAGINA_ALUNOS, useAdminAlunos } from '@/hooks/useAdminAlunos';
@@ -14,6 +14,7 @@ import { usePuxarParaAtualizar } from '@/hooks/usePuxarParaAtualizar';
 import { useRecarregarNoFoco } from '@/hooks/useRecarregarNoFoco';
 import { espacamento } from '@/theme';
 import { SituacaoAluno } from '@/types/gestao.types';
+import { paramTexto } from '@/utils/params';
 
 const CHIPS = [
   { valor: 'pendente', rotulo: 'Pendentes' },
@@ -32,6 +33,19 @@ export default function AlunosAdmin() {
 
   useRecarregarNoFoco(lista.recarregar);
   const { atualizando, aoAtualizar } = usePuxarParaAtualizar(lista.recarregar);
+
+  // O Painel abre esta tela já filtrada (`?situacao=`). O parâmetro é consumido para que
+  // um novo toque no mesmo atalho volte a filtrar.
+  const situacaoDaRota = paramTexto(useLocalSearchParams().situacao);
+  const { definirFiltros, limparFiltros } = lista;
+
+  useEffect(() => {
+    if (!CHIPS.some((c) => c.valor === situacaoDaRota)) return;
+
+    limparFiltros();
+    definirFiltros({ situacao: situacaoDaRota as SituacaoAluno });
+    router.setParams({ situacao: undefined });
+  }, [situacaoDaRota, definirFiltros, limparFiltros]);
 
   const opcoesProfessor = useMemo(
     () => [
@@ -66,6 +80,7 @@ export default function AlunosAdmin() {
           aoAbrir={(a) => router.push(`/admin/alunos/${a.id}` as Href)}
           colunaContato="professor"
           aoBuscar={(busca) => lista.definirFiltros({ busca })}
+          busca={lista.filtros.busca}
           chips={CHIPS}
           chipAtivo={lista.filtros.situacao}
           aoMudarChip={(valor) => lista.definirFiltros({ situacao: valor as SituacaoAluno | null })}
@@ -78,37 +93,35 @@ export default function AlunosAdmin() {
           pagina={lista.filtros.pagina}
           aoMudarPagina={lista.mudarPagina}
           filtrosExtras={
-              <View style={estilos.selecoes}>
-                <Grade colunas={ehMedio ? 3 : 1} espaco={12}>
-                  <CampoSelecao
-                    rotulo="Professor"
-                    opcoes={opcoesProfessor}
-                    valor={lista.filtros.professorId}
-                    aoMudar={(professorId) => lista.definirFiltros({ professorId })}
-                    placeholder="Todos"
-                    limpavel
-                    testID="filtro-professor"
-                  />
-                  <CampoSelecao
-                    rotulo="Plano"
-                    opcoes={opcoesPlano}
-                    valor={lista.filtros.planoId}
-                    aoMudar={(planoId) => lista.definirFiltros({ planoId })}
-                    placeholder="Todos"
-                    limpavel
-                    testID="filtro-plano"
-                  />
-                  {lista.filtrosAtivos ? (
-                    <View style={estilos.limpar}>
-                      <Botao variante="secundario" tamanho="medio" icone="close" larguraTotal={false} onPress={lista.limparFiltros} testID="filtro-limpar-tudo">
-                        Limpar filtros
-                      </Botao>
-                    </View>
-                  ) : (
-                    <View />
-                  )}
-                </Grade>
+            <View style={estilos.selecoes}>
+              <View style={[estilos.selecao, ehMedio && estilos.selecaoLarga]}>
+                <CampoSelecao
+                  rotulo="Professor"
+                  opcoes={opcoesProfessor}
+                  valor={lista.filtros.professorId}
+                  aoMudar={(professorId) => lista.definirFiltros({ professorId })}
+                  placeholder="Todos"
+                  limpavel
+                  testID="filtro-professor"
+                />
               </View>
+              <View style={[estilos.selecao, ehMedio && estilos.selecaoLarga]}>
+                <CampoSelecao
+                  rotulo="Plano"
+                  opcoes={opcoesPlano}
+                  valor={lista.filtros.planoId}
+                  aoMudar={(planoId) => lista.definirFiltros({ planoId })}
+                  placeholder="Todos"
+                  limpavel
+                  testID="filtro-plano"
+                />
+              </View>
+              {lista.filtrosAtivos ? (
+                <Botao variante="fantasma" tamanho="medio" icone="close" larguraTotal={false} onPress={lista.limparFiltros} testID="filtro-limpar-tudo">
+                  Limpar filtros
+                </Botao>
+              ) : null}
+            </View>
           }
         />
       </ConteudoLargo>
@@ -117,6 +130,7 @@ export default function AlunosAdmin() {
 }
 
 const estilos = StyleSheet.create({
-  selecoes: { marginTop: espacamento.md, marginBottom: espacamento.md },
-  limpar: { justifyContent: 'flex-end', flex: 1 },
+  selecoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espacamento.md, marginBottom: espacamento.md },
+  selecao: { flex: 1, minWidth: 140 },
+  selecaoLarga: { flexGrow: 0, flexBasis: 280 },
 });

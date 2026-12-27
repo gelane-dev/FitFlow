@@ -19,7 +19,7 @@ def test_perfil_tem_tipo_e_foto(client, professor_headers):
     corpo = r.json()
     assert corpo["tipo"] == "professor"
     assert corpo["foto"] is None
-    assert set(corpo) == {"id", "email", "tipo", "foto", "ativo"}
+    assert set(corpo) == {"id", "email", "tipo", "foto", "ativo", "email_verificado", "google_vinculado"}
 
 
 def test_cadastro_retorna_tipo_e_foto(client):
@@ -102,10 +102,10 @@ def test_criar_admin_e_recusa_duplicado(db):
 def test_criar_admin_main(db, monkeypatch, capsys):
     from conftest import SessionTeste
     monkeypatch.setattr(script_admin, "SessionLocal", SessionTeste)
-    assert script_admin.main(["--email", "x@teste.com", "--senha", "s1"]) == 0
-    assert script_admin.main(["--email", "x@teste.com", "--senha", "s1"]) == 1
+    assert script_admin.main(["--email", "x@teste.com", "--senha", "senha-s1-ok"]) == 0
+    assert script_admin.main(["--email", "x@teste.com", "--senha", "senha-s1-ok"]) == 1
     assert "já cadastrado" in capsys.readouterr().err
-    monkeypatch.setattr(script_admin.getpass, "getpass", lambda _: "pedida")
+    monkeypatch.setattr(script_admin.getpass, "getpass", lambda _: "senha-pedida")
     assert script_admin.main(["--email", "y@teste.com"]) == 0
 
 
@@ -246,10 +246,10 @@ def test_foto_delete_conclui_mesmo_se_apagar_falha(client, aluno_headers, cloud_
 def test_criar_admin_avisa_senha_em_argv(db, monkeypatch, capsys):
     from conftest import SessionTeste
     monkeypatch.setattr(script_admin, "SessionLocal", SessionTeste)
-    assert script_admin.main(["--email", "w@teste.com", "--senha", "s1"]) == 0
+    assert script_admin.main(["--email", "w@teste.com", "--senha", "senha-s1-ok"]) == 0
     assert "histórico do shell" in capsys.readouterr().err
 
-    monkeypatch.setattr(script_admin.getpass, "getpass", lambda _: "pedida")
+    monkeypatch.setattr(script_admin.getpass, "getpass", lambda _: "senha-pedida")
     assert script_admin.main(["--email", "z@teste.com"]) == 0
     assert "histórico do shell" not in capsys.readouterr().err
 

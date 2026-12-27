@@ -1,8 +1,3 @@
----
-tags: [fitflow, design]
-atualizado: 2026-10-31
----
-
 # Design System
 
 ## Identidade
@@ -112,6 +107,11 @@ _layout.tsx                      # fontes, AuthProvider, Stack.Protected por per
   (abas)/    _layout (Tabs + BarraAbas), painel (/painel), alunos/index (/alunos),
              fichas (/fichas), exercicios (/exercicios), perfil (/perfil)
   alunos/[id]/..., exercicios/novo|[id]/..., fichas/nova|[id]/...   # detalhes e fluxos, sem barra
+(admin)/     _layout (Stack, âncora (abas))
+  (abas)/    _layout (Tabs + BarraAbas), admin/index (/admin), admin/alunos/index, admin/professores/index,
+             admin/financeiro, admin/matriculas, admin/planos, admin/configuracoes, admin/auditoria,
+             admin/perfil, admin/meu-perfil
+  admin/alunos/..., admin/professores/..., admin/recepcao/...   # detalhes e fluxos, sem barra
 (aluno)/     _layout (Stack, âncora (abas))
   (abas)/    _layout (Tabs + BarraAbas), aluno/index (/aluno), aluno/treinos (/aluno/treinos),
              aluno/historico/index, aluno/evolucao/index, perfil (/perfil)
@@ -123,6 +123,7 @@ Como criar telas:
 - **Tela de aba** (arquivo dentro de `(abas)`): `<Tela abas aoAtualizar={...}>` + `<CabecalhoGrande .../>`. A barra de abas já cobre a safe area de baixo (`abas`).
 - **Tela de detalhe/fluxo** (fora de `(abas)`): `<Tela>` (sem `abas`) + `<CabecalhoDetalhe titulo="..."/>`. Formulários: `<Tela teclado rodape={<Botao>...</Botao>}>`.
 - Para abrir uma aba a partir de outra tela, use `router.navigate('/fichas')`; para detalhe, `router.push(...)`.
+- No admin, Matrículas, Planos, Configurações e Auditoria também são abas (grupo `(abas)`): no desktop ficam na barra lateral; no celular abrem por "Mais" como telas cheias, sem a barra.
 - `Perfil` é uma aba nos dois grupos: cada `(abas)/perfil.tsx` renderiza `components/PerfilConteudo`.
 
 ## Componentes
@@ -178,7 +179,7 @@ O seletor de métrica reaproveita `components/aluno/Segmentado` (testIDs `segmen
 
 ## Fundação de interface da gestão (`components/ui`)
 
-Rotas em [[API]] e camadas em [[Architecture]]. Tudo usa os tokens de `src/theme` (novo: `cores.primariaSuave`, amarelo translúcido do item ativo) e Ionicons. Exportado por `components/ui/index.ts`.
+Rotas em [API](API.md) e camadas em [Architecture](Architecture.md). Tudo usa os tokens de `src/theme` (novo: `cores.primariaSuave`, amarelo translúcido do item ativo) e Ionicons. Exportado por `components/ui/index.ts`.
 
 | Componente | Props principais | Observações |
 |---|---|---|
@@ -224,6 +225,17 @@ Compartilhados entre a recepção e o admin. Importe de `@/components/gestao` (b
 
 Hooks (um só par genérico): `useGestaoConsulta(buscar|null, mensagemPadrao, deps)` (carregamento/erro com **descarte de resposta antiga**; `useAdminRecurso` é só um atalho com `chave` em texto) e `useGestaoAcao()` (`{processando, executar(operacao, padraoErro) → {ok, valor}|{ok:false, erro}}`; `useAdminAcao` é o mesmo hook; use o `erro` do resultado, nunca o estado do hook, para mostrar a falha na hora), `useGestaoCriarAluno()` (cadastro de aluno, admin e recepção), `useAdminProfessoresAtivos()`, `useGestaoPlanos`, `useGestaoAprovacao(aoConcluir)` (aprovar/recusar com confirmação), `useGestaoAcoesFinanceiras(aoConcluir)` (executa o que os diálogos devolvem), `useRecepcaoPermissoes` (contexto de `GET /perfil/recepcao`, montado em `(recepcao)/_layout.tsx`) e, só da recepção, `useRecepcaoPainel|Entrada|Alunos|AlunoDetalhe|Pagamentos|Comprovante`.
 
+### Telas da recepção
+
+- **Hierarquia**: o Painel abre com "Para resolver" (só o que tem contagem maior que zero; cada linha leva à lista já filtrada por `?situacao=` ou `?filtro=`), depois os números de hoje e, por fim, os últimos cadastros e atendimentos. Amarelo fica na ação principal e no que pede atenção.
+- **Entrada**: busca grande com foco automático (volta ao foco ao retornar à aba e após "Próximo aluno"); Enter com um único resultado já verifica. O resultado é uma faixa verde ou vermelha com o motivo e o que fazer; `PainelEntrada` aceita `aoAbrirAluno(id)`. A partir de 1024, "Entradas de hoje" fica numa coluna lateral.
+- **Listas no celular**: `ListaAlunosGestao` e `ListaPagamentosGestao` aceitam `cartaoCompacto` (usa `TabelaDados.renderCartao`); o admin mantém o cartão padrão. Pagamento pendente vencido aparece como "Atrasado".
+- **E-mail não confirmado** (`email_verificado === false`): selo na lista e no cabeçalho, "Aprovar" desabilitado, explicação e "Corrigir e-mail" (`AvisoEmailNaoConfirmado`, `DialogoCorrigirEmail`, `useGestaoCorrigirEmail`, permissão `editar_aluno`).
+- **Receber pagamento**: o `DialogoPagamento` mostra valor, aluno e vencimento e a forma é escolhida em um toque (grupo de `Chip` com `papel="radio"`).
+- **Tabelas**: `TabelaDados` deixa 16 px entre colunas; colunas com botão ou selo declaram `larguraMinima`, e até 1200 px a descrição do pagamento vai para baixo do nome (e o plano para baixo do vencimento, quando há botões). Em Matrículas, abaixo de 1360 px o plano vai para baixo do nome e as ações ficam numa linha (Alterar e Cancelar só com ícone e rótulo acessível). Ação destrutiva repetida por linha usa `Botao variante="discreto"`; o vermelho fica no diálogo de confirmação.
+- **Campos**: o foco é a borda do contêiner (`semContornoWeb` tira o contorno do navegador). `BarraFiltros` aceita `busca` para o texto acompanhar "Limpar filtros".
+- **Toque e teclado**: abaixo de 768, `Botao` e `Chip` têm ao menos 44 px. Na web, `focoVisivel` (instalado pelo `Pressionavel`) desenha um anel amarelo no foco pelo teclado. `BarraFiltros` aceita `focoAutomatico`, `refCampo`, `aoEnviar` e `destaque`; `EstadoVazio` aceita `compacto`.
+
 ## testIDs e textos que o E2E usa
 `aba-Início|Alunos|Fichas|Exercícios|Treinos|Histórico|Evolução|Perfil`, `barra-abas`, `botao-voltar`, `botao-sair`, `botao-comecar-treino` (hero do Início; abre a prévia), `botao-iniciar-treino` (prévia → execução), `botao-treinar-de-novo`, `dialogo-alerta` (os alertas agora são o modal do app, não `window.alert`), e os textos de login/cadastro (`ENTRAR`, `CADASTRAR`, `Cadastre-se`, placeholders). Mantenha-os ao redesenhar.
 
@@ -242,4 +254,4 @@ Visão do professor para a web e o celular. Tudo usa tokens e `components/ui`; a
 | `VisualizacaoVersao` | `/fichas/[id]/versoes`: conteúdo somente leitura de uma versão | |
 | `SecaoFrequenciaProfessor` / `SecaoMedidasProfessor` | detalhe do aluno: frequência (`GraficoBarras`) e uma circunferência por `GraficoLinha` | |
 
-Salvamento do montador: a ficha inteira vai numa única chamada transacional, `PUT /ficha/{id}/completa` (`payloadFichaCompleta`); ordem = posição na lista. Se falhar, nada é gravado e a digitação é preservada. Ficha nova cria primeiro o rascunho vazio e guarda o id para não duplicá-lo numa nova tentativa. Em ficha **publicada**, a edição salva vale na hora para o aluno e "Publicar" registra uma versão no histórico (ver [[API]]).
+Salvamento do montador: a ficha inteira vai numa única chamada transacional, `PUT /ficha/{id}/completa` (`payloadFichaCompleta`); ordem = posição na lista. Se falhar, nada é gravado e a digitação é preservada. Ficha nova cria primeiro o rascunho vazio e guarda o id para não duplicá-lo numa nova tentativa. Em ficha **publicada**, a edição salva vale na hora para o aluno e "Publicar" registra uma versão no histórico (ver [API](API.md)).

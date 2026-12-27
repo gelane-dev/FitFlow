@@ -39,3 +39,11 @@ if COOKIE_SAMESITE not in ("lax", "strict", "none"):
     raise RuntimeError("COOKIE_SAMESITE deve ser lax, strict ou none")
 if COOKIE_SAMESITE == "none" and not COOKIE_SECURE:
     raise RuntimeError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true (os navegadores rejeitam o cookie sem Secure)")
+
+# E-mail verificado e login com Google (ADR-042). A verificação só se desliga de forma explícita.
+EMAIL_VERIFICACAO = os.getenv("EMAIL_VERIFICACAO", "true").strip().lower() not in ("0", "false", "no", "nao", "não")
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+EMAIL_REMETENTE = os.getenv("EMAIL_REMETENTE", "").strip()
+EMAIL_REMETENTE_NOME = os.getenv("EMAIL_REMETENTE_NOME", "").strip() or "FitFlow"
+# Audiências aceitas no login com Google (IDs de cliente), separadas por vírgula
+GOOGLE_CLIENT_IDS = [i.strip() for i in os.getenv("GOOGLE_CLIENT_IDS", "").split(",") if i.strip()]

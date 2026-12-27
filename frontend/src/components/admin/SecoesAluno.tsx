@@ -4,8 +4,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Botao } from '@/components/ui/Botao';
 import { CampoSelecao } from '@/components/ui/CampoSelecao';
 import { CampoTexto } from '@/components/ui/CampoTexto';
+import { Grade } from '@/components/ui/ConteudoLargo';
 import { GraficoBarras } from '@/components/ui/GraficoBarras';
 import { LinhaLista } from '@/components/ui/LinhaLista';
+import { useLarguraTela } from '@/components/ui/useLarguraTela';
 import { cores, espacamento, tipografia } from '@/theme';
 import { GestaoAlunoDetalhe, ProfessorGestaoItem } from '@/types/gestao.types';
 import { EvolucaoExercicioResumo } from '@/types/evolucao.types';
@@ -34,14 +36,16 @@ export function SecaoDadosAluno({ aluno }: { aluno: GestaoAlunoDetalhe }) {
 
   return (
     <SecaoAdmin titulo="Dados e contato" testID="aluno-dados">
-      {linhas.map(([rotulo, valor]) => (
-        <View key={rotulo} style={estilos.dado}>
-          <Text style={estilos.rotulo}>{rotulo}</Text>
-          <Text style={estilos.valor} selectable>
-            {valor}
-          </Text>
-        </View>
-      ))}
+      <View style={estilos.dados}>
+        {linhas.map(([rotulo, valor]) => (
+          <View key={rotulo} style={estilos.dado}>
+            <Text style={estilos.rotulo}>{rotulo}</Text>
+            <Text style={estilos.valor} selectable>
+              {valor}
+            </Text>
+          </View>
+        ))}
+      </View>
     </SecaoAdmin>
   );
 }
@@ -210,8 +214,10 @@ interface SecaoAcompanhamentoProps {
 
 /** Atalhos de leitura: fichas, avaliações e evolução do aluno (somente consulta). */
 export function SecoesAcompanhamentoAluno({ fichas, evolucao, avaliacoes }: SecaoAcompanhamentoProps) {
+  const { ehMedio, ehLargo } = useLarguraTela();
+
   return (
-    <>
+    <Grade colunas={ehLargo ? 3 : ehMedio ? 2 : 1} espaco={16}>
       <SecaoAdmin
         titulo="Fichas"
         subtitulo="Somente leitura"
@@ -268,13 +274,14 @@ export function SecoesAcompanhamentoAluno({ fichas, evolucao, avaliacoes }: Seca
           />
         ))}
       </SecaoAdmin>
-    </>
+    </Grade>
   );
 }
 
 const estilos = StyleSheet.create({
-  dado: { gap: 2, paddingVertical: 4 },
-  rotulo: { ...tipografia.rotulo, color: cores.textoTerciario },
+  dados: { flexDirection: 'row', flexWrap: 'wrap', rowGap: espacamento.md },
+  dado: { gap: 2, flexGrow: 1, flexBasis: 200, paddingRight: espacamento.md },
+  rotulo: { ...tipografia.rotulo, color: cores.textoSecundario },
   valor: { ...tipografia.corpo, color: cores.texto },
   alerta: { ...tipografia.corpoForte, color: cores.perigo },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm },

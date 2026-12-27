@@ -15,12 +15,14 @@ import sys
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from ..core.seguranca import criar_hash
 from ..core.tempo import agora, agora_naive
-from ..database import SessionLocal
+from ..database import DATABASE_URL, SessionLocal
 from ..enums.dia_semana import DiaSemana
+from ..services.contas import buscar_por_email
 from ..models import (
     Aluno,
     AvaliacaoFisica,
@@ -94,10 +96,11 @@ TREINOS = [
 
 
 def _usuario(db: Session, email: str, tipo: str) -> tuple[User, bool]:
-    usuario = db.scalar(select(User).where(User.email == email))
+    usuario = buscar_por_email(db, email)
     if usuario:
         return usuario, False
-    usuario = User(email=email, senha=criar_hash(SENHA_DEMO), tipo=tipo, criado_em=agora_naive())
+    usuario = User(email=email, senha=criar_hash(SENHA_DEMO), tipo=tipo,
+                   email_verificado=True, criado_em=agora_naive())
     db.add(usuario)
     db.flush()
     return usuario, True
@@ -289,7 +292,22 @@ def criar_demo(db: Session) -> dict[str, int]:
     return {"ficha_criada": int(ficha_nova), "sessoes": sessoes, "avaliacoes": avaliacoes}
 
 
+HOSTS_LOCAIS = ("localhost", "127.0.0.1", "::1")
+
+
+def banco_local(url: str) -> bool:
+    """SQLite ou PostgreSQL nesta máquina. O host também pode vir na query (?host=)."""
+    partes = make_url(url)
+    hosts = [partes.host, *partes.normalized_query.get("host", ())]
+    return all(not host or host in HOSTS_LOCAIS or host.startswith("/") for host in hosts)
+
+
 def main() -> int:
+    # as contas de demonstração têm senha pública: nunca em banco remoto
+    if not banco_local(DATABASE_URL):
+        print("criar_demo só roda em banco local (localhost)", file=sys.stderr)
+        return 1
+
     with SessionLocal() as db:
         resumo = criar_demo(db)
 

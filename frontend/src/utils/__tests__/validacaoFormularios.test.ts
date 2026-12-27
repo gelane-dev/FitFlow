@@ -8,6 +8,7 @@ import {
   validarLogin,
   validarTrocaSenha,
   validarTreino,
+  erroSenhaNova,
 } from '@/utils/validacaoFormularios';
 
 describe('validarExercicio', () => {
@@ -117,16 +118,29 @@ describe('validarLogin (P-N)', () => {
 describe('validarTrocaSenha (P-G)', () => {
   it('exige nova senha e confirmação igual', () => {
     expect(
-      validarTrocaSenha({ senhaAtual: 'a', novaSenha: '', confirmacao: '' }).novaSenha
-    ).toBe('Informe a nova senha.');
+      validarTrocaSenha({ senhaAtual: 'a', novaSenha: 'sete123', confirmacao: 'sete123' }).novaSenha
+    ).toBe('A senha precisa ter ao menos 8 caracteres.');
     expect(
       validarTrocaSenha({ senhaAtual: 'a', novaSenha: 'nova', confirmacao: 'outra' }).confirmacao
     ).toBe('A confirmação precisa ser igual à nova senha.');
     expect(
-      validarTrocaSenha({ senhaAtual: '', novaSenha: 'nova', confirmacao: 'nova' }).senhaAtual
+      validarTrocaSenha({ senhaAtual: '', novaSenha: 'novasenha', confirmacao: 'novasenha' }).senhaAtual
     ).toBe('Informe a senha atual.');
     expect(
-      temErros(validarTrocaSenha({ senhaAtual: 'a', novaSenha: 'nova', confirmacao: 'nova' }))
+      temErros(validarTrocaSenha({ senhaAtual: 'a', novaSenha: 'novasenha', confirmacao: 'novasenha' }))
     ).toBe(false);
+  });
+});
+
+describe('senha nova', () => {
+  it('pede 8 caracteres e no máximo 72 bytes', () => {
+    expect(erroSenhaNova('1234567')).toBe('A senha precisa ter ao menos 8 caracteres.');
+    expect(erroSenhaNova('12345678')).toBeUndefined();
+    expect(erroSenhaNova('a'.repeat(72))).toBeUndefined();
+    expect(erroSenhaNova('á'.repeat(37))).toBe('A senha é longa demais. Use uma mais curta.');
+  });
+
+  it('o login não exige tamanho mínimo', () => {
+    expect(validarLogin({ email: 'a@b.com', senha: '1' })).toEqual({});
   });
 });

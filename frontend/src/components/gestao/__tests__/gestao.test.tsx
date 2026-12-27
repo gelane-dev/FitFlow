@@ -293,7 +293,7 @@ describe('FormularioAluno', () => {
 
     expect(screen.getByText('Informe o nome.')).toBeTruthy();
     expect(screen.getByText('Informe o e-mail.')).toBeTruthy();
-    expect(screen.getByText(/A senha precisa ter ao menos 6 caracteres/)).toBeTruthy();
+    expect(screen.getByText(/A senha precisa ter ao menos 8 caracteres/)).toBeTruthy();
     expect(screen.getByText('Informe o telefone com DDD.')).toBeTruthy();
     expect(screen.getByText('Informe a data de nascimento.')).toBeTruthy();
     expect(aoCriar).not.toHaveBeenCalled();

@@ -4,6 +4,7 @@ import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native'
 
 import { cores, raios } from '@/theme';
 
+import { semContornoWeb } from './focoVisivel';
 import { Pressionavel } from './Pressionavel';
 
 export interface CampoTextoProps extends TextInputProps {
@@ -74,7 +75,7 @@ export function CampoTexto({
             setFocado(false);
             onBlur?.(e);
           }}
-          style={[estilos.entrada, multiline && estilos.entradaMultilinha, style]}
+          style={[estilos.entrada, multiline && estilos.entradaMultilinha, semContornoWeb, style]}
         />
 
         {secureTextEntry && (

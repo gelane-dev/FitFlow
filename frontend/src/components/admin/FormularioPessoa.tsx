@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Botao } from '@/components/ui/Botao';
 import { CampoTexto } from '@/components/ui/CampoTexto';
 import { Modal } from '@/components/ui/Modal';
-import { emailValido } from '@/utils/validacaoFormularios';
+import { emailValido, erroSenhaNova } from '@/utils/validacaoFormularios';
 import { espacamento } from '@/theme';
 
 export interface DadosPessoa {
@@ -35,7 +35,8 @@ export function validarPessoa(dados: DadosPessoa, criando: boolean): Erros {
   if (dados.nome.trim().length < 2) erros.nome = 'Informe o nome.';
   if (!emailValido(dados.email.trim())) erros.email = 'Informe um e-mail válido.';
   if (dados.telefone.replace(/\D/g, '').length < 10) erros.telefone = 'Informe o telefone com DDD.';
-  if (criando && dados.senha.length < 6) erros.senha = 'A senha precisa ter ao menos 6 caracteres.';
+  const erroSenha = criando ? erroSenhaNova(dados.senha) : undefined;
+  if (erroSenha) erros.senha = erroSenha;
 
   return erros;
 }

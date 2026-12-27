@@ -1,26 +1,24 @@
-import { Href, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SeloAtivo } from '@/components/admin/ListaEquipe';
-import { FormularioPlano, PERIODICIDADES } from '@/components/admin/FormularioPlano';
-import { SecaoAdmin } from '@/components/admin/SecaoAdmin';
+import { BotaoSeta } from '@/components/admin/BotaoSeta';
+import { CabecalhoSecao } from '@/components/admin/CabecalhoSecao';
+import { DetalhePlano, rotuloPeriodicidade } from '@/components/admin/DetalhePlano';
+import { FormularioPlano } from '@/components/admin/FormularioPlano';
 import { Botao } from '@/components/ui/Botao';
-import { CabecalhoDetalhe } from '@/components/ui/CabecalhoDetalhe';
 import { Chip } from '@/components/ui/Chip';
 import { ConteudoLargo } from '@/components/ui/ConteudoLargo';
-import { LinhaLista } from '@/components/ui/LinhaLista';
 import { Modal } from '@/components/ui/Modal';
-import { SeloSituacao } from '@/components/ui/SeloSituacao';
 import { ColunaTabela, TabelaDados } from '@/components/ui/TabelaDados';
 import { Tela } from '@/components/ui/Tela';
-import { FiltroSituacaoPlano, useAdminPlanoAlunos, useAdminPlanos } from '@/hooks/useAdminPlanos';
+import { useLarguraTela } from '@/components/ui/useLarguraTela';
+import { FiltroSituacaoPlano, useAdminPlanos } from '@/hooks/useAdminPlanos';
 import { usePuxarParaAtualizar } from '@/hooks/usePuxarParaAtualizar';
 import { useRecarregarNoFoco } from '@/hooks/useRecarregarNoFoco';
 import { cores, espacamento, tipografia } from '@/theme';
 import { PlanoCriar, PlanoResposta } from '@/types/gestao.types';
 import { mostrarAlerta } from '@/utils/alerta';
-import { formatarData } from '@/utils/datas';
 import { formatarMoeda } from '@/utils/moeda';
 import { pluralizar } from '@/utils/pluralizacao';
 
@@ -30,37 +28,10 @@ const FILTROS: { valor: FiltroSituacaoPlano; rotulo: string }[] = [
   { valor: 'inativos', rotulo: 'Inativos' },
 ];
 
-const rotuloPeriodicidade = (valor: string) => PERIODICIDADES.find((p) => p.valor === valor)?.rotulo ?? valor;
-
-function AlunosDoPlano({ planoId }: { planoId: number }) {
-  const { alunos, carregando, erro, recarregar } = useAdminPlanoAlunos(planoId);
-
-  return (
-    <SecaoAdmin
-      titulo="Alunos do plano"
-      subtitulo="Com matrícula ativa"
-      carregando={carregando && alunos.length === 0}
-      erro={erro}
-      aoTentarNovamente={recarregar}
-      vazio={!carregando && alunos.length === 0 ? 'Nenhum aluno com matrícula ativa neste plano.' : null}
-      testID="plano-alunos"
-    >
-      {alunos.map((aluno) => (
-        <LinhaLista
-          key={aluno.id}
-          titulo={aluno.nome}
-          subtitulo={`Vence em ${formatarData(aluno.data_vencimento)}`}
-          direita={<SeloSituacao situacao={aluno.situacao} />}
-          onPress={() => router.push(`/admin/alunos/${aluno.id}` as Href)}
-        />
-      ))}
-    </SecaoAdmin>
-  );
-}
-
 /** Planos: lista, criar, editar, ativar/desativar e ver os alunos de cada plano. */
 export default function PlanosAdmin() {
   const lista = useAdminPlanos();
+  const { ehLargo } = useLarguraTela();
   const [formulario, setFormulario] = useState<{ plano: PlanoResposta | null } | null>(null);
   const [detalheId, setDetalheId] = useState<number | null>(null);
 
@@ -106,6 +77,18 @@ export default function PlanosAdmin() {
     );
   }
 
+  const conteudoDetalhe = detalhe ? (
+    <DetalhePlano
+      plano={detalhe}
+      processando={lista.processando}
+      aoEditar={() => {
+        setDetalheId(null);
+        setFormulario({ plano: detalhe });
+      }}
+      aoAlternarStatus={() => confirmarStatus(detalhe)}
+    />
+  ) : null;
+
   const colunas: ColunaTabela<PlanoResposta>[] = [
     { chave: 'nome', titulo: 'Plano', peso: 2, principal: true, ordenavel: true, valorOrdenacao: (p) => p.nome, render: (p) => p.nome },
     { chave: 'periodicidade', titulo: 'Periodicidade', render: (p) => rotuloPeriodicidade(p.periodicidade) },
@@ -116,9 +99,16 @@ export default function PlanosAdmin() {
   ];
 
   return (
-    <Tela aoAtualizar={aoAtualizar} atualizando={atualizando} testID="planos-admin">
+    <Tela abas={ehLargo} aoAtualizar={aoAtualizar} atualizando={atualizando} testID="planos-admin">
       <ConteudoLargo>
-        <CabecalhoDetalhe titulo="Planos" />
+        <CabecalhoSecao
+          titulo="Planos"
+          acao={
+            <Botao tamanho="medio" icone="add" larguraTotal={false} onPress={() => setFormulario({ plano: null })} testID="botao-novo-plano">
+              Novo plano
+            </Botao>
+          }
+        />
 
         <View style={estilos.filtros}>
           {FILTROS.map((f) => (
@@ -131,11 +121,8 @@ export default function PlanosAdmin() {
           ))}
         </View>
 
-        <Botao icone="add" larguraTotal={false} onPress={() => setFormulario({ plano: null })} testID="botao-novo-plano">
-          Novo plano
-        </Botao>
-
-        <View style={estilos.tabela}>
+        <View style={estilos.colunas}>
+          <View style={estilos.tabela}>
           <TabelaDados
             colunas={colunas}
             dados={lista.planos}
@@ -153,52 +140,27 @@ export default function PlanosAdmin() {
             rotulo="Lista de planos"
             testID="tabela-planos"
           />
+          </View>
+
+          {ehLargo && detalhe ? (
+            <View style={estilos.lateral} testID="painel-plano">
+              <View style={estilos.lateralTopo}>
+                <Text style={estilos.lateralTitulo} accessibilityRole="header">
+                  {detalhe.nome}
+                </Text>
+                <BotaoSeta icone="close" rotulo="Fechar detalhes do plano" onPress={() => setDetalheId(null)} testID="plano-fechar" />
+              </View>
+              {conteudoDetalhe}
+            </View>
+          ) : null}
         </View>
       </ConteudoLargo>
 
-      <Modal visivel={detalhe !== null} titulo={detalhe?.nome ?? 'Plano'} aoFechar={() => setDetalheId(null)} testID="modal-plano">
-        {detalhe ? (
-          <View style={estilos.detalhe}>
-            <View style={estilos.linhaSelos}>
-              <SeloAtivo ativo={detalhe.ativo} />
-              <Text style={estilos.valor}>{formatarMoeda(detalhe.valor)}</Text>
-            </View>
-            <Text style={estilos.texto}>
-              {rotuloPeriodicidade(detalhe.periodicidade)} · {pluralizar(detalhe.duracao_dias, 'dia')}
-              {detalhe.renovacao_automatica ? ' · renovação automática' : ''}
-            </Text>
-            {detalhe.descricao ? <Text style={estilos.texto}>{detalhe.descricao}</Text> : null}
-            {detalhe.condicoes ? <Text style={estilos.texto}>Condições: {detalhe.condicoes}</Text> : null}
-
-            <View style={estilos.acoes}>
-              <Botao
-                variante="secundario"
-                icone="create-outline"
-                larguraTotal={false}
-                onPress={() => {
-                  setDetalheId(null);
-                  setFormulario({ plano: detalhe });
-                }}
-                testID="plano-editar"
-              >
-                Editar
-              </Botao>
-              <Botao
-                variante={detalhe.ativo ? 'perigo' : 'primario'}
-                icone={detalhe.ativo ? 'ban' : 'checkmark-circle'}
-                larguraTotal={false}
-                carregando={lista.processando}
-                onPress={() => confirmarStatus(detalhe)}
-                testID="plano-status"
-              >
-                {detalhe.ativo ? 'Desativar' : 'Ativar'}
-              </Botao>
-            </View>
-
-            <AlunosDoPlano planoId={detalhe.id} />
-          </View>
-        ) : null}
-      </Modal>
+      {ehLargo ? null : (
+        <Modal visivel={detalhe !== null} titulo={detalhe?.nome ?? 'Plano'} aoFechar={() => setDetalheId(null)} testID="modal-plano">
+          {conteudoDetalhe}
+        </Modal>
+      )}
 
       <FormularioPlano
         visivel={formulario !== null}
@@ -212,11 +174,10 @@ export default function PlanosAdmin() {
 }
 
 const estilos = StyleSheet.create({
-  filtros: { flexDirection: 'row', gap: espacamento.sm, marginBottom: espacamento.md },
-  tabela: { marginTop: espacamento.md },
-  detalhe: { gap: espacamento.md },
-  linhaSelos: { flexDirection: 'row', alignItems: 'center', gap: espacamento.md },
-  valor: { ...tipografia.numero, fontSize: 22, color: cores.texto },
-  texto: { ...tipografia.corpo, color: cores.textoSecundario },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espacamento.sm },
+  filtros: { flexDirection: 'row', gap: espacamento.sm, marginBottom: espacamento.lg },
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espacamento.lg },
+  tabela: { flex: 1 },
+  lateral: { width: 340, gap: espacamento.md },
+  lateralTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacamento.md },
+  lateralTitulo: { ...tipografia.subtitulo, color: cores.texto, flexShrink: 1 },
 });

@@ -4,6 +4,7 @@ import { StyleSheet, Text } from 'react-native';
 import { cores, raios } from '@/theme';
 
 import { Pressionavel } from './Pressionavel';
+import { useLarguraTela } from './useLarguraTela';
 
 export interface ChipProps {
   rotulo: string;
@@ -20,6 +21,7 @@ export interface ChipProps {
 /** Filtro/seleção compacta (ex.: dia da semana, grupo muscular). */
 export function Chip({ rotulo, selecionado = false, onPress, icone, testID, igual = false, papel = 'button' }: ChipProps) {
   const corTexto = selecionado ? cores.sobrePrimaria : cores.textoSecundario;
+  const { ehMedio } = useLarguraTela();
 
   return (
     <Pressionavel
@@ -31,7 +33,7 @@ export function Chip({ rotulo, selecionado = false, onPress, icone, testID, igua
       accessibilityRole={papel}
       aria-checked={papel === 'radio' ? selecionado : undefined}
       accessibilityState={papel === 'radio' ? { selected: selecionado, checked: selecionado } : { selected: selecionado }}
-      style={[estilos.chip, igual && estilos.igual, selecionado && estilos.selecionado]}
+      style={[estilos.chip, !ehMedio && estilos.toque, igual && estilos.igual, selecionado && estilos.selecionado]}
     >
       {icone && <Ionicons name={icone} size={14} color={corTexto} style={estilos.icone} />}
       <Text style={[estilos.texto, { color: corTexto }]} numberOfLines={1}>{rotulo}</Text>
@@ -50,6 +52,7 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderColor: cores.borda,
   },
+  toque: { height: 44 },
   igual: { flex: 1, paddingHorizontal: 0, justifyContent: 'center' },
   selecionado: { backgroundColor: cores.primaria, borderColor: cores.primaria },
   icone: { marginRight: 6 },

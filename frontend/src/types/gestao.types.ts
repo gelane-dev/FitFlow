@@ -1,4 +1,4 @@
-/** Tipos da API de gestão da academia (docs/contracts/Contrato-Gestao.md). */
+/** Tipos da API de gestão da academia (docs/API.md). */
 
 /** Dinheiro trafega como string decimal ("99.90"); use `utils/moeda` para exibir. */
 export type Dinheiro = string;
@@ -111,6 +111,8 @@ export interface GestaoAlunoItem {
   id: number;
   nome: string;
   email: string;
+  /** `false` = o aluno ainda não confirmou o e-mail (ADR-042). */
+  email_verificado?: boolean;
   telefone: string;
   foto: string | null;
   ativo: boolean;

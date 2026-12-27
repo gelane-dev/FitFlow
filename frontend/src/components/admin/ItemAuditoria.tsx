@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Pressionavel } from '@/components/ui/Pressionavel';
+import { useLarguraTela } from '@/components/ui/useLarguraTela';
 import { cores, espacamento, tipografia } from '@/theme';
 import { AtividadeAuditoria, AuditoriaItem } from '@/types/gestao.types';
 import { formatarDetalhe, rotuloAcao, rotuloTipoUsuario } from '@/utils/auditoria';
@@ -21,6 +22,11 @@ export function ItemAuditoria({ item, mostrarUsuario = true, testID }: ItemAudit
   const [aberto, setAberto] = useState(false);
   const detalhes = Object.entries((item.detalhes ?? {}) as Record<string, unknown>);
   const usuario = item.usuario;
+  const { ehLargo } = useLarguraTela();
+  // Na lista completa do desktop vira linha de tabela: quando, o quê e quem.
+  const emColunas = mostrarUsuario && ehLargo;
+  const quando = `${formatarData(item.data_hora)} às ${formatarHora(item.data_hora)}`;
+  const quem = usuario ? `${usuario.nome} (${rotuloTipoUsuario(usuario.tipo)})` : 'Sistema';
 
   return (
     <View style={estilos.raiz} testID={testID}>
@@ -33,14 +39,18 @@ export function ItemAuditoria({ item, mostrarUsuario = true, testID }: ItemAudit
         accessibilityLabel={`${rotuloAcao(item.acao)}. ${item.descricao}. Toque para ${aberto ? 'recolher' : 'ver'} os detalhes`}
         style={estilos.linha}
       >
+        {emColunas ? <Text style={[estilos.meta, estilos.colunaQuando]}>{quando}</Text> : null}
         <View style={estilos.textos}>
           <Text style={estilos.acao}>{rotuloAcao(item.acao)}</Text>
           <Text style={estilos.descricao}>{item.descricao}</Text>
-          <Text style={estilos.meta}>
-            {formatarData(item.data_hora)} às {formatarHora(item.data_hora)}
-            {mostrarUsuario ? ` · ${usuario ? `${usuario.nome} (${rotuloTipoUsuario(usuario.tipo)})` : 'Sistema'}` : ''}
-          </Text>
+          {emColunas ? null : (
+            <Text style={estilos.meta}>
+              {quando}
+              {mostrarUsuario ? ` · ${quem}` : ''}
+            </Text>
+          )}
         </View>
+        {emColunas ? <Text style={[estilos.meta, estilos.colunaQuem]}>{quem}</Text> : null}
         <Ionicons name={aberto ? 'chevron-up' : 'chevron-down'} size={18} color={cores.textoSecundario} />
       </Pressionavel>
 
@@ -70,9 +80,11 @@ const estilos = StyleSheet.create({
   raiz: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: cores.borda },
   linha: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: espacamento.md, paddingVertical: espacamento.md },
   textos: { flex: 1, gap: 2 },
+  colunaQuando: { width: 150 },
+  colunaQuem: { width: 220 },
   acao: { ...tipografia.corpoForte, color: cores.texto },
   descricao: { ...tipografia.corpo, color: cores.textoSecundario },
-  meta: { ...tipografia.legenda, color: cores.textoTerciario },
+  meta: { ...tipografia.legenda, color: cores.textoSecundario },
   detalhes: { gap: 4, paddingBottom: espacamento.md, paddingLeft: espacamento.sm },
   detalhe: { ...tipografia.legenda, color: cores.textoSecundario },
   chave: { color: cores.texto, fontWeight: '700' },

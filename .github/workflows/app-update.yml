@@ -37,11 +37,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test:ci
-      # O endereço da API vem do eas.json, o mesmo usado no build do APK.
+      # As variáveis do app (endereço da API, client ID do Google) vêm do eas.json, as mesmas do APK.
       - name: Gerar o pacote do app
         run: |
-          EXPO_PUBLIC_API_URL=$(node -p "require('./eas.json').build.apk.env.EXPO_PUBLIC_API_URL")
-          export EXPO_PUBLIC_API_URL
+          variaveis=$(node -p "Object.entries(require('./eas.json').build.apk.env).map(([k, v]) => k + '=' + v).join('\n')")
+          while IFS= read -r linha; do export "$linha"; done <<< "$variaveis"
           npx expo export --platform android --output-dir dist
       - name: Publicar no canal production
         env:

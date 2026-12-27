@@ -1,15 +1,19 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { FormularioPessoa } from '@/components/admin/FormularioPessoa';
 import { ListaProfessores, ListaRecepcionistas } from '@/components/admin/ListaEquipe';
 import { Segmentado } from '@/components/aluno/Segmentado';
+import { Botao } from '@/components/ui/Botao';
 import { CabecalhoGrande } from '@/components/ui/CabecalhoGrande';
 import { ConteudoLargo } from '@/components/ui/ConteudoLargo';
 import { Tela } from '@/components/ui/Tela';
+import { useLarguraTela } from '@/components/ui/useLarguraTela';
 import { useAdminProfessores, useAdminRecepcionistas } from '@/hooks/useAdminEquipe';
 import { usePuxarParaAtualizar } from '@/hooks/usePuxarParaAtualizar';
 import { useRecarregarNoFoco } from '@/hooks/useRecarregarNoFoco';
+import { espacamento } from '@/theme';
 import { mostrarAlerta } from '@/utils/alerta';
 import { paramTexto } from '@/utils/params';
 
@@ -18,8 +22,19 @@ type AbaEquipe = 'professores' | 'recepcao';
 /** Equipe: professores e recepção (a recepção também abre por `?aba=recepcao`). */
 export default function EquipeAdmin() {
   const params = useLocalSearchParams();
+  const { ehMedio } = useLarguraTela();
   const [aba, setAba] = useState<AbaEquipe>(paramTexto(params.aba) === 'recepcao' ? 'recepcao' : 'professores');
   const [criando, setCriando] = useState(false);
+
+  // A aba continua montada entre visitas: o atalho do Painel troca a seção pelo parâmetro.
+  const abaDaRota = paramTexto(params.aba);
+
+  useEffect(() => {
+    if (abaDaRota !== 'professores' && abaDaRota !== 'recepcao') return;
+
+    setAba(abaDaRota);
+    router.setParams({ aba: undefined });
+  }, [abaDaRota]);
 
   const professores = useAdminProfessores();
   const recepcao = useAdminRecepcionistas();
@@ -48,16 +63,34 @@ export default function EquipeAdmin() {
   return (
     <Tela abas aoAtualizar={aoAtualizar} atualizando={atualizando} testID="equipe-admin">
       <ConteudoLargo>
-        <CabecalhoGrande rotulo="Administração" titulo="Equipe" />
-
-        <Segmentado
-          opcoes={[
-            { valor: 'professores', rotulo: 'Professores' },
-            { valor: 'recepcao', rotulo: 'Recepção' },
-          ]}
-          valor={aba}
-          onChange={setAba}
+        <CabecalhoGrande
+          rotulo="Administração"
+          titulo="Equipe"
+          direita={
+            <Botao
+              tamanho="medio"
+              larguraTotal={false}
+              icone="add"
+              onPress={() => setCriando(true)}
+              testID={aba === 'professores' ? 'botao-novo-professor' : 'botao-novo-recepcionista'}
+              accessibilityLabel={aba === 'professores' ? 'Novo professor' : 'Novo recepcionista'}
+            >
+              {/* No celular o rótulo completo quebraria o título da tela. */}
+              {!ehMedio ? 'Novo' : aba === 'professores' ? 'Novo professor' : 'Novo recepcionista'}
+            </Botao>
+          }
         />
+
+        <View style={estilos.abas}>
+          <Segmentado
+            opcoes={[
+              { valor: 'professores', rotulo: 'Professores' },
+              { valor: 'recepcao', rotulo: 'Recepção' },
+            ]}
+            valor={aba}
+            onChange={setAba}
+          />
+        </View>
 
         {aba === 'professores' ? (
           <ListaProfessores
@@ -65,7 +98,6 @@ export default function EquipeAdmin() {
             carregando={professores.carregando}
             erro={professores.erro}
             aoTentarNovamente={professores.recarregar}
-            aoCriar={() => setCriando(true)}
           />
         ) : (
           <ListaRecepcionistas
@@ -73,7 +105,6 @@ export default function EquipeAdmin() {
             carregando={recepcao.carregando}
             erro={recepcao.erro}
             aoTentarNovamente={recepcao.recarregar}
-            aoCriar={() => setCriando(true)}
           />
         )}
 
@@ -89,3 +120,7 @@ export default function EquipeAdmin() {
     </Tela>
   );
 }
+
+const estilos = StyleSheet.create({
+  abas: { width: '100%', maxWidth: 360, marginBottom: espacamento.md },
+});

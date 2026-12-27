@@ -27,7 +27,7 @@ export default function MaisAdmin() {
       <ConteudoLargo larguraMaxima={760}>
         <CabecalhoGrande rotulo="Administração" titulo="Mais" />
 
-        <Cartao semPadding>
+        <Cartao style={estilos.lista}>
           {ITENS.map((item, indice) => (
             <LinhaLista
               key={item.chave}
@@ -52,5 +52,6 @@ export default function MaisAdmin() {
 }
 
 const estilos = StyleSheet.create({
+  lista: { paddingVertical: 0 },
   sair: { marginTop: espacamento.xxl },
 });

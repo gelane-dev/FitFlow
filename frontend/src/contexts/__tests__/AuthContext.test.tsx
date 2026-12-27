@@ -3,13 +3,20 @@ import { AxiosError } from 'axios';
 import { ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { sairDoGoogle } from '@/components/auth/sessaoGoogle';
 import { ProvedorAutenticacao } from '@/contexts/AuthContext';
 import { useAuth } from '@/hooks/useAuth';
-import { login, logout } from '@/services/auth.service';
+import { login, loginGoogle, logout, reenviarCodigo } from '@/services/auth.service';
 import { buscarUsuario } from '@/services/usuario.service';
 import { deleteToken, getToken, saveToken } from '@/storage/secureStorage';
 
-jest.mock('@/services/auth.service', () => ({ login: jest.fn(), logout: jest.fn() }));
+jest.mock('@/services/auth.service', () => ({
+  login: jest.fn(),
+  loginGoogle: jest.fn(),
+  logout: jest.fn(),
+  reenviarCodigo: jest.fn(),
+}));
+jest.mock('@/components/auth/sessaoGoogle', () => ({ sairDoGoogle: jest.fn() }));
 jest.mock('@/services/usuario.service', () => ({ buscarUsuario: jest.fn() }));
 jest.mock('@/storage/secureStorage', () => ({
   saveToken: jest.fn(() => Promise.resolve()),
@@ -188,5 +195,58 @@ describe('logout forçado por conta desativada (GB-10)', () => {
 
     expect(result.current.usuario).toBeNull();
     expect(result.current.avisoLogin).toBeNull();
+  });
+});
+
+describe('e-mail não verificado e Google', () => {
+  async function montar() {
+    const retorno = await renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(retorno.result.current.carregandoSessao).toBe(false));
+
+    return retorno.result;
+  }
+
+  it('403 "E-mail não verificado" pede reenvio e guarda as credenciais só em memória', async () => {
+    loginMock.mockRejectedValue(erroHttp(403, { detail: 'E-mail não verificado' }));
+    (reenviarCodigo as jest.Mock).mockResolvedValue({ mensagem: 'ok' });
+    const result = await montar();
+    let destino: string | undefined;
+
+    await act(async () => {
+      destino = await result.current.entrar({ email: 'a@x.com', senha: 'Senha@123' });
+    });
+
+    expect(destino).toBe('verificar_email');
+    expect(reenviarCodigo).toHaveBeenCalledWith({ email: 'a@x.com', senha: 'Senha@123' });
+    expect(result.current.verificacaoPendente).toEqual({
+      email: 'a@x.com',
+      senha: 'Senha@123',
+      aguardarReenvio: true,
+    });
+    expect(result.current.erro).toBeNull();
+    expect(saveToken).not.toHaveBeenCalled();
+  });
+
+  it('Google "ok" abre a sessão; sair encerra também a sessão Google', async () => {
+    (loginGoogle as jest.Mock).mockResolvedValue({
+      status: 'ok',
+      access_token: 'jwt-google',
+      token_type: 'bearer',
+    });
+    buscarUsuarioMock.mockResolvedValue(ADMIN);
+    const result = await montar();
+
+    await act(async () => {
+      await result.current.entrarComGoogle({ id_token: 'tok' });
+    });
+
+    expect(saveToken).toHaveBeenCalledWith('jwt-google');
+    expect(result.current.usuario).toEqual(ADMIN);
+
+    await act(async () => {
+      await result.current.sair();
+    });
+
+    expect(sairDoGoogle).toHaveBeenCalled();
   });
 });

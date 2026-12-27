@@ -224,7 +224,12 @@ def test_status_e_permissoes_da_recepcionista_valem_na_proxima_requisicao(client
     assert r.status_code == 401 and r.json()["detail"] == "Conta desativada"
     assert len(_acoes(db, "recepcionista.desativar")) == 1
     client.put(f"/admin/recepcionistas/{perfil.id}/status", json={"ativo": True}, headers=admin_headers)
-    assert client.get("/gestao/alunos", headers=token).status_code == 200
+    # o token de antes da desativação não volta a valer; um login novo entra
+    r = client.get("/gestao/alunos", headers=token)
+    assert r.status_code == 401 and r.json()["detail"] == "Token inválido ou expirado"
+    login = client.post("/login", json={"email": usuario.email, "senha": "senha123"}).json()
+    novo = {"Authorization": f"Bearer {login['access_token']}"}
+    assert client.get("/gestao/alunos", headers=novo).status_code == 200
     assert len(_acoes(db, "recepcionista.ativar")) == 1
 
 

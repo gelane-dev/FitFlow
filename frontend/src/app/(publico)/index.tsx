@@ -1,9 +1,10 @@
-import { router } from 'expo-router';
+import { Href, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Image, ImageBackground, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EntrarComGoogle } from '@/components/auth/EntrarComGoogle';
 import { Botao } from '@/components/ui/Botao';
 import { CampoTexto } from '@/components/ui/CampoTexto';
 import { Pressionavel } from '@/components/ui/Pressionavel';
@@ -31,7 +32,10 @@ export default function Login() {
       return;
     }
 
-    await entrar({ email, senha });
+    if ((await entrar({ email, senha })) === 'verificar_email') {
+      // Cast: os tipos de rota só incluem a tela nova depois de regerados (expo start).
+      router.push('/verificar-email' as Href);
+    }
 
     // A guarda de rotas (_layout.tsx) decide o destino conforme o perfil:
     // admin -> /admin, recepção -> /recepcao, professor -> /painel, aluno -> /aluno.
@@ -96,6 +100,8 @@ export default function Login() {
             <Botao onPress={fazerLogin} carregando={carregando}>
               ENTRAR
             </Botao>
+
+            <EntrarComGoogle />
 
             <View style={estilos.cadastro}>
               <Text style={estilos.textoCadastro}>Não possui uma conta?</Text>

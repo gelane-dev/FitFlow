@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 
 from ..core.seguranca import criar_hash
 from ..core.tempo import agora_naive, hoje
-from ..models import Aluno, Professor, User
+from ..models import Aluno, AvaliacaoFisica, Ficha, HistoricoExecucao, Professor, SessaoTreino, User
 from . import auditoria
+from .contas import alterar_email_pela_equipe, falta_confirmar, nasce_verificado
 from .equipe import exigir_email_livre, flush_unico
 from .fichas import transferir_fichas_do_aluno
 from .matriculas import (
@@ -30,7 +31,8 @@ def _item(aluno: Aluno, usuario: User, professor: Professor | None, ativa, inadi
     matricula, plano = ativa if ativa else (None, None)
     return {
         "id": aluno.id, "nome": aluno.nome, "email": usuario.email, "telefone": aluno.telefone,
-        "foto": usuario.foto, "ativo": usuario.ativo, "status_cadastro": aluno.status_cadastro,
+        "foto": usuario.foto, "ativo": usuario.ativo, "email_verificado": usuario.email_verificado,
+        "status_cadastro": aluno.status_cadastro,
         "professor": {"id": professor.id, "nome": professor.nome} if professor else None,
         "plano_atual": {"id": plano.id, "nome": plano.nome} if plano else None,
         "data_vencimento": matricula.data_vencimento if matricula else None,
@@ -121,7 +123,8 @@ def cadastrar(db: Session, ator: User, dados) -> Aluno:
     professor = _professor_ativo(db, dados.professor_id) if dados.professor_id is not None else None
 
     agora = agora_naive()
-    usuario = User(email=dados.email, senha=criar_hash(dados.senha), tipo="aluno", ativo=True, criado_em=agora)
+    usuario = User(email=dados.email, senha=criar_hash(dados.senha), tipo="aluno", ativo=True, criado_em=agora,
+                   email_verificado=nasce_verificado())
     db.add(usuario)
     flush_unico(db)
 
@@ -154,9 +157,38 @@ def editar(db: Session, ator: User, aluno: Aluno, dados) -> Aluno:
     return aluno
 
 
+def _aluno_em_uso(db: Session, aluno_id: int) -> bool:
+    return any(
+        db.scalar(select(modelo.id).where(modelo.aluno_id == aluno_id).limit(1)) is not None
+        for modelo in (Ficha, SessaoTreino, HistoricoExecucao, AvaliacaoFisica)
+    )
+
+
+def corrigir_email(db: Session, ator: User, aluno: Aluno, email: str) -> Aluno:
+    """Só para e-mail digitado errado: depois de confirmado, apenas o próprio aluno troca."""
+    if aluno.user.email_verificado:
+        raise HTTPException(status_code=409, detail="O e-mail já foi confirmado pelo aluno")
+    # quem troca o e-mail pode assumir a conta: com dados do aluno nela, só o admin
+    if ator.tipo != "admin" and _aluno_em_uso(db, aluno.id):
+        raise HTTPException(status_code=403, detail="Só o administrador pode corrigir o e-mail de aluno com histórico")
+    exigir_email_livre(db, email, aluno.user_id)
+
+    anterior = aluno.user.email
+    alterar_email_pela_equipe(db, aluno.user, email)
+    flush_unico(db)
+
+    auditoria.registrar(
+        db, ator, "aluno.corrigir_email", "aluno", aluno.id, f"E-mail de {aluno.nome} corrigido",
+        {"email_anterior": anterior, "email": aluno.user.email},
+    )
+    return aluno
+
+
 def decidir_cadastro(db: Session, ator: User, aluno: Aluno, aprovar: bool) -> Aluno:
     if aluno.status_cadastro != "pendente":
         raise HTTPException(status_code=409, detail="Cadastro não está pendente")
+    if aprovar and falta_confirmar(aluno.user):
+        raise HTTPException(status_code=409, detail="O aluno ainda não confirmou o e-mail")
 
     if aprovar:
         aluno.status_cadastro = "aprovado"
@@ -174,6 +206,8 @@ def decidir_cadastro(db: Session, ator: User, aluno: Aluno, aprovar: bool) -> Al
 
 def alterar_status(db: Session, ator: User, aluno: Aluno, ativo: bool) -> Aluno:
     aluno.user.ativo = ativo
+    if not ativo:
+        aluno.user.encerrar_sessoes()
     auditoria.registrar(
         db, ator, "aluno.ativar" if ativo else "aluno.desativar", "aluno", aluno.id,
         f"Conta de {aluno.nome} {'ativada' if ativo else 'desativada'}",

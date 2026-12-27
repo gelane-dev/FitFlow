@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Botao } from '@/components/ui/Botao';
 import { CampoMoeda } from '@/components/ui/CampoMoeda';
-import { CampoSelecao } from '@/components/ui/CampoSelecao';
+import { Chip } from '@/components/ui/Chip';
 import { CampoTexto } from '@/components/ui/CampoTexto';
 import { Modal } from '@/components/ui/Modal';
 import { cores } from '@/theme';
@@ -17,6 +17,7 @@ import type {
 import { mostrarAlerta } from '@/utils/alerta';
 import { decimalParaCampo } from '@/utils/campoMoeda';
 import { validarAvulso, validarMotivo, validarRecebimento } from '@/utils/gestaoRecepcao';
+import { formatarData } from '@/utils/datas';
 import { formatarMoeda } from '@/utils/moeda';
 import { FORMAS_PAGAMENTO } from '@/utils/situacao';
 
@@ -155,9 +156,13 @@ export function DialogoPagamento({ visivel, modo, pagamento, aluno, aoFechar, ao
       }
     >
       {pagamento && modo !== 'avulso' ? (
-        <Text style={estilos.resumo}>
-          {pagamento.descricao} · {pagamento.aluno.nome} · {formatarMoeda(pagamento.valor)}
-        </Text>
+        <View style={estilos.cobranca}>
+          <Text style={estilos.valorCobranca}>{formatarMoeda(pagamento.valor)}</Text>
+          <Text style={estilos.nomeCobranca}>{pagamento.aluno.nome}</Text>
+          <Text style={estilos.resumo}>
+            {pagamento.descricao} · vence {formatarData(pagamento.vencimento)}
+          </Text>
+        </View>
       ) : null}
       {aluno && modo === 'avulso' ? <Text style={estilos.resumo}>Aluno: {aluno.nome}</Text> : null}
 
@@ -191,15 +196,20 @@ export function DialogoPagamento({ visivel, modo, pagamento, aluno, aoFechar, ao
             erro={mostrar('valor')}
             testID="pagamento-valor"
           />
-          <CampoSelecao
-            rotulo="Forma de pagamento"
-            opcoes={OPCOES_FORMA}
-            valor={forma}
-            aoMudar={setForma}
-            placeholder="Selecione a forma"
-            erro={mostrar('forma')}
-            testID="pagamento-forma"
-          />
+          <Text style={estilos.rotulo}>Forma de pagamento</Text>
+          <View style={estilos.formas} testID="pagamento-forma" accessibilityRole="radiogroup" accessibilityLabel="Forma de pagamento">
+            {OPCOES_FORMA.map((o) => (
+              <Chip
+                key={o.valor}
+                rotulo={o.rotulo}
+                papel="radio"
+                selecionado={forma === o.valor}
+                onPress={() => setForma(o.valor)}
+                testID={`selecao-opcao-${o.valor}`}
+              />
+            ))}
+          </View>
+          {mostrar('forma') ? <Text style={estilos.erro}>{mostrar('forma')}</Text> : null}
         </>
       )}
 
@@ -214,5 +224,10 @@ export function DialogoPagamento({ visivel, modo, pagamento, aluno, aoFechar, ao
 
 const estilos = StyleSheet.create({
   resumo: { color: cores.textoSecundario, fontSize: 14, marginBottom: 16 },
+  cobranca: { gap: 2 },
+  valorCobranca: { color: cores.texto, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  nomeCobranca: { color: cores.texto, fontSize: 16, fontWeight: '600' },
+  rotulo: { color: cores.textoSecundario, fontSize: 13, fontWeight: '600', marginBottom: 8 },
+  formas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   erro: { color: cores.perigo, fontSize: 14, marginTop: 4 },
 });

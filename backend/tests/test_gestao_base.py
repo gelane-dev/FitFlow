@@ -1,5 +1,5 @@
 """GA-01: autenticação por cookie, contas desativadas, cadastro pendente, permissões,
-escopo do professor, configuração e auditoria (docs/contracts/Contrato-Gestao.md)."""
+escopo do professor, configuração e auditoria (docs/API.md)."""
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient

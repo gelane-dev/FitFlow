@@ -1,11 +1,6 @@
----
-tags: [fitflow, banco]
-atualizado: 2026-11-10
----
-
 # Banco de dados
 
-Relacionados: [[Architecture]] · [[API]]
+Relacionados: [Architecture](Architecture.md) · [API](API.md)
 
 PostgreSQL, models em `backend/app/models/`, migrações em `backend/alembic/versions/`.
 
@@ -14,6 +9,7 @@ PostgreSQL, models em `backend/app/models/`, migrações em `backend/alembic/ver
 ```mermaid
 erDiagram
     users ||--o| professores : "user_id (1:1)"
+    users ||--o{ codigos_email : user_id
     users ||--o| alunos : "user_id (1:1)"
     professores ||--o{ fichas : professor_id
     alunos ||--o{ fichas : aluno_id
@@ -51,6 +47,20 @@ erDiagram
         datetime criado_em "nullable"
         string foto "URL Cloudinary (ou caminho local legado), nullable"
         string foto_public_id "Cloudinary, nullable"
+        bool email_verificado "NOT NULL"
+        string google_sub UK "nullable"
+        int versao_sessao "vai no JWT; default 0"
+    }
+    codigos_email {
+        int id PK
+        int user_id FK
+        string email "destino do código"
+        string codigo_hash "HMAC-SHA256"
+        string finalidade "cadastro | troca_email"
+        datetime criado_em
+        datetime expira_em
+        int tentativas
+        datetime usado_em "nullable"
     }
     professores {
         int id PK
@@ -264,6 +274,7 @@ erDiagram
 - **Auditoria** (ADR-036): `auditoria` é escrita na mesma transação da operação. Não tem exclusão nem edição pela API.
 - **Ficha com versões** (ADR-037): `fichas.status` (`rascunho` não aparece para o aluno). Publicar grava uma linha em `fichas_versoes` (`numero` sequencial por ficha) com o JSON da ficha.
 - **Configuração**: `configuracao_academia` tem uma única linha (`id = 1`), criada pela migração.
+- **E-mail e códigos** (ADR-042): `users.email` é gravado em minúsculas. `codigos_email` guarda só o HMAC do código (com usuário, e-mail e finalidade); as linhas antigas ficam na tabela e contam para o limite de envios por hora.
 - `DiaSemana`: `segunda, terça, quarta, quinta, sexta, sábado, domingo` (valores com acento).
 
 ## Situação por tabela
@@ -278,12 +289,13 @@ erDiagram
 | avaliacoes_fisicas | ✅ backend | CRUD completo; `professor_id` nulo só em linhas legadas; 9 circunferências opcionais (cm) |
 | recepcionistas, planos, matriculas, pagamentos, acessos | ✅ backend e app | gestão da academia (migração `b7c8d9e0f1a2`) |
 | auditoria, fichas_versoes, configuracao_academia | ✅ backend e app | idem |
+| codigos_email | ✅ backend | confirmação de e-mail (migração `d9e0f1a2b3c4`) |
 
 ## Cadeia de migrações
 
 > **`c8d9e0f1a2b3`** cria dois índices únicos parciais: `uq_itens_ficha_treino_ordem_ativo` em `itens_ficha (treino_id, ordem) WHERE ativo` e `uq_treino_ficha_ordem_ativo` em `treino (ficha_id, ordem) WHERE ativo` (inativos podem repetir ordem). Antes de criar, a migração procura duplicatas ativas e, se achar, aborta com mensagem clara sem alterar dados. O downgrade remove os dois índices. Os índices não são deferrable: escritas em lote que trocam ordens (`PUT /treino/{id}/itens/ordem`, `PUT /ficha/{id}/completa`, duplicar item) gravam em duas fases (ordens negativas temporárias, `flush`, ordens finais).
 
-Head atual: `c8d9e0f1a2b3` (índices únicos de ordem; antes dele `b7c8d9e0f1a2`, gestão da academia; 19 revisões, cadeia linear; `test_migracoes.py` confere uma única head). `a6b7c8d9e0f1` (escrita à mão) só cria o índice composto `ix_historicos_execucao_aluno_data` em `historicos_execucao (aluno_id, data_execucao)` para as consultas de evolução por período; o downgrade apenas o remove. A migração inicial `2b58ed61c57b` cria as tabelas-base (ADR-019), então `alembic upgrade head` funciona em banco vazio. **`alembic upgrade head` não roda em SQLite** (`e4444f75bdc7` usa `ALTER ADD CONSTRAINT`): a suíte de migrações só executa com `TEST_POSTGRES_URL`. As três migrações de vigência, sessões e avaliações (`c2d3e4f5a6b7`, `d3e4f5a6b7c8`, `e4f5a6b7c8d9`) são escritas à mão, só adicionam colunas/tabelas nullable (ou tornam colunas nullable) e dão nome explícito às constraints (`*_fkey`) usadas no `downgrade`. O downgrade de `e4f5a6b7c8d9` preenche `0`/`''` nos NULLs antes de voltar a `NOT NULL`. `f5a6b7c8d9e0` cria o índice único parcial `uq_sessoes_treino_aberta` em `sessoes_treino (aluno_id, treino_id) WHERE finalizada_em IS NULL` (ADR-029).
+Head atual: `d9e0f1a2b3c4` (e-mail verificado e login com Google; antes dele `c8d9e0f1a2b3`, índices únicos de ordem, e `b7c8d9e0f1a2`, gestão da academia; 20 revisões, cadeia linear; `test_migracoes.py` confere uma única head). `a6b7c8d9e0f1` (escrita à mão) só cria o índice composto `ix_historicos_execucao_aluno_data` em `historicos_execucao (aluno_id, data_execucao)` para as consultas de evolução por período; o downgrade apenas o remove. A migração inicial `2b58ed61c57b` cria as tabelas-base (ADR-019), então `alembic upgrade head` funciona em banco vazio. **`alembic upgrade head` não roda em SQLite** (`e4444f75bdc7` usa `ALTER ADD CONSTRAINT`): a suíte de migrações só executa com `TEST_POSTGRES_URL`. As três migrações de vigência, sessões e avaliações (`c2d3e4f5a6b7`, `d3e4f5a6b7c8`, `e4f5a6b7c8d9`) são escritas à mão, só adicionam colunas/tabelas nullable (ou tornam colunas nullable) e dão nome explícito às constraints (`*_fkey`) usadas no `downgrade`. O downgrade de `e4f5a6b7c8d9` preenche `0`/`''` nos NULLs antes de voltar a `NOT NULL`. `f5a6b7c8d9e0` cria o índice único parcial `uq_sessoes_treino_aberta` em `sessoes_treino (aluno_id, treino_id) WHERE finalizada_em IS NULL` (ADR-029).
 
 ### Migração `b7c8d9e0f1a2` — gestão da academia
 
@@ -333,33 +345,14 @@ flowchart LR
     O --> P[f5a6b7c8d9e0<br/>índice único parcial de sessão aberta]
     P --> Q[a6b7c8d9e0f1<br/>índice aluno_id, data_execucao em historicos_execucao]
     Q --> R[b7c8d9e0f1a2<br/>gestão: papéis, matrícula, pagamento, acesso, auditoria, versões de ficha]
+    R --> S[c8d9e0f1a2b3<br/>índices únicos de ordem]
+    S --> T[d9e0f1a2b3c4<br/>e-mail verificado, google_sub, codigos_email]
 ```
 
-## ⚠️ Diagnóstico de dados — bug de IDs (já corrigido)
+### Migração `d9e0f1a2b3c4` — e-mail verificado e login com Google
 
-Em versões antigas, o backend gravava e comparava **`users.id`** onde deveria usar **`professores.id`/`alunos.id`**: em `fichas.professor_id` (ao criar ficha), em `historicos_execucao.aluno_id` (ao registrar execução) e nas checagens de posse. O código foi corrigido, mas **dados antigos não foram alterados**. Rode no seu banco antes de usar a versão nova:
+Escrita à mão, só adiciona: `users.email_verificado` (`NOT NULL`, `server_default` false), `users.google_sub` (único `uq_users_google_sub`, nulo), `users.versao_sessao` (`NOT NULL`, padrão 0) e a tabela `codigos_email` (índice `ix_codigos_email_user_id`). Em dados existentes, alunos ficam **não verificados** (confirmam no próximo acesso) e admin, professores e recepção ficam verificados. O downgrade remove tudo. `test_login_email.py` aplica a revisão em SQLite.
 
-```sql
--- Fichas cujo professor_id é, na verdade, um users.id
-SELECT f.id, f.professor_id, p_errado.id AS professor_se_fosse_user_id
-FROM fichas f
-LEFT JOIN professores p_certo ON p_certo.id = f.professor_id
-LEFT JOIN professores p_errado ON p_errado.user_id = f.professor_id
-WHERE p_certo.id IS NULL OR (p_errado.id IS NOT NULL AND p_errado.id <> f.professor_id);
+### Migrações em bancos com dados
 
--- Históricos cujo aluno_id não bate com o aluno dono da ficha do item
-SELECT h.id, h.aluno_id AS gravado, f.aluno_id AS correto
-FROM historicos_execucao h
-JOIN itens_ficha i ON i.id = h.item_ficha_id
-JOIN fichas f ON f.id = i.ficha_id
-WHERE h.aluno_id <> f.aluno_id;
-
--- Se users.id e professores.id/alunos.id sempre coincidiram, nada precisa ser feito:
-SELECT 'professor' AS tipo, count(*) FROM professores WHERE id <> user_id
-UNION ALL
-SELECT 'aluno', count(*) FROM alunos WHERE id <> user_id;
-```
-
-Se as consultas retornarem linhas, a correção dos dados deve ser decidida caso a caso (ver [[Decisions#ADR-010 Correção do bug de IDs sem migração de dados]]).
-
-Observação: `222f16e3ce67`, `7bb72965c3b5`, `e4444f75bdc7` e `81d766226503` adicionam colunas `NOT NULL` **sem `server_default`** — falham em bancos que já tenham linhas nessas tabelas. Num banco novo funcionam. Não editar migrações já aplicadas.
+`222f16e3ce67`, `7bb72965c3b5`, `e4444f75bdc7` e `81d766226503` adicionam colunas `NOT NULL` **sem `server_default`** — falham em bancos que já tenham linhas nessas tabelas. Num banco novo funcionam. Não editar migrações já aplicadas.

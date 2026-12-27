@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, File
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,14 +13,19 @@ from ..schemas.usuario import (
     AlunoAtualizar,
     AlunoResposta,
     ProfessorResposta,
-    EmailAtualizar,
+    TrocaEmail,
     SenhaAtualizar,
     RecepcionistaPerfilAtualizar,
     RecepcionistaPerfilResposta,
+    CodigoConfirmar,
 )
 from ..models import User, Professor, Aluno, Recepcionista
 from ..services.cloudinary import upload_imagem, deletar_imagem
 from ..services.acesso_aluno import obter_aluno_acessivel
+from ..services import verificacao_email
+from ..services.contas import buscar_por_email
+from ..services.equipe import exigir_email_livre, flush_unico
+from ..core import config
 from ..core.seguranca import (
     criar_hash,
     verificar_senha,
@@ -29,6 +34,7 @@ from ..core.seguranca import (
     verificar_professor_ou_admin,
     verificar_aluno,
     exigir_papeis,
+    abrir_sessao,
 )
 
 router = APIRouter()
@@ -229,8 +235,16 @@ def perfil_aluno(dados: AlunoAtualizar, verificar: dict = Depends(verificar_toke
     return {"mensagem": "Alterações feitas"}
 
 
+def _exigir_email_alteravel(usuario: User) -> None:
+    if usuario.google_sub:
+        raise HTTPException(status_code=409, detail="Sua conta entra pelo Google. O e-mail não pode ser alterado aqui")
+
+
 @router.put("/perfil/email")
-def mudar_email(dados: EmailAtualizar, verificar: dict = Depends(verificar_token), db: Session = Depends(get_db)):
+def mudar_email(
+    dados: TrocaEmail, response: Response,
+    verificar: dict = Depends(verificar_token), db: Session = Depends(get_db),
+):
 
     id_usuario = int(verificar["sub"])
 
@@ -243,24 +257,61 @@ def mudar_email(dados: EmailAtualizar, verificar: dict = Depends(verificar_token
             detail="Usuario não encontrado"
         )
 
-    usuario_existente = db.scalar(
-        select(User).where(User.email == dados.email))
+    _exigir_email_alteravel(usuario)
 
-    if usuario_existente:
+    # uma sessão aberta não basta para levar a conta; 400 porque o app sai da conta em 401
+    if not verificar_senha(dados.senha_atual, usuario.senha):
+        raise HTTPException(status_code=400, detail="Senha atual incorreta")
+
+    if buscar_por_email(db, dados.email):
         raise HTTPException(
             status_code=400,
             detail="E-mail já cadastrado"
         )
 
+    if config.EMAIL_VERIFICACAO:
+        # o e-mail só troca depois do código enviado ao endereço novo
+        verificacao_email.emitir_codigo(db, usuario, verificacao_email.TROCA_EMAIL, dados.email)
+        db.commit()
+        return {"mensagem": "Enviamos um código para o novo e-mail", "verificacao_pendente": True}
+
     usuario.email = dados.email
+    usuario.encerrar_sessoes()
 
     db.commit()
 
-    return {"mensagem": "E-mail alterado com sucesso"}
+    return {"mensagem": "E-mail alterado com sucesso", "verificacao_pendente": False, **abrir_sessao(response, usuario)}
+
+
+@router.post("/perfil/email/confirmar")
+def confirmar_email(
+    dados: CodigoConfirmar, response: Response,
+    verificar: dict = Depends(verificar_token), db: Session = Depends(get_db),
+):
+
+    usuario = db.get(User, int(verificar["sub"]))
+
+    if not usuario:
+        raise HTTPException(status_code=404, detail="Usuario não encontrado")
+
+    _exigir_email_alteravel(usuario)
+    codigo = verificacao_email.conferir_codigo(db, usuario, verificacao_email.TROCA_EMAIL, dados.codigo)
+    exigir_email_livre(db, codigo.email, usuario.id)
+
+    usuario.email = codigo.email
+    usuario.email_verificado = True
+    usuario.encerrar_sessoes()
+    flush_unico(db)
+    db.commit()
+
+    return {"mensagem": "E-mail alterado com sucesso", **abrir_sessao(response, usuario)}
 
 
 @router.put("/perfil/senha")
-def mudar_senha(dados: SenhaAtualizar, verificar: dict = Depends(verificar_token), db: Session = Depends(get_db)):
+def mudar_senha(
+    dados: SenhaAtualizar, response: Response,
+    verificar: dict = Depends(verificar_token), db: Session = Depends(get_db),
+):
 
     id_usuario = int(verificar["sub"])
 
@@ -280,10 +331,12 @@ def mudar_senha(dados: SenhaAtualizar, verificar: dict = Depends(verificar_token
         )
 
     usuario.senha = criar_hash(dados.nova_senha)
+    usuario.encerrar_sessoes()
+    verificacao_email.invalidar_codigos(db, usuario.id)
 
     db.commit()
 
-    return {"mensagem": "Senha alterada com sucesso"}
+    return {"mensagem": "Senha alterada com sucesso", **abrir_sessao(response, usuario)}
 
 
 @router.put("/perfil/foto")

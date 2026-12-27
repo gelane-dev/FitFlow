@@ -6,6 +6,9 @@ import {
 } from '@/types/gestao.types';
 import {
   AlterarEmailRequest,
+  AlterarEmailResponse,
+  ConfirmarEmailRequest,
+  TokenRenovadoResponse,
   AlterarSenhaRequest,
   ArquivoUpload,
   PerfilAluno,
@@ -63,14 +66,26 @@ export async function atualizarPerfilRecepcao(
 
 export async function alterarEmail(
   dados: AlterarEmailRequest
-): Promise<void> {
-  await api.put('/perfil/email', dados);
+): Promise<AlterarEmailResponse> {
+  const resposta = await api.put<AlterarEmailResponse>('/perfil/email', dados);
+
+  return resposta.data;
+}
+
+export async function confirmarEmail(
+  dados: ConfirmarEmailRequest
+): Promise<TokenRenovadoResponse> {
+  const resposta = await api.post<TokenRenovadoResponse>('/perfil/email/confirmar', dados);
+
+  return resposta.data;
 }
 
 export async function alterarSenha(
   dados: AlterarSenhaRequest
-): Promise<void> {
-  await api.put('/perfil/senha', dados);
+): Promise<TokenRenovadoResponse> {
+  const resposta = await api.put<TokenRenovadoResponse>('/perfil/senha', dados);
+
+  return resposta.data;
 }
 
 export async function enviarFotoPerfil(

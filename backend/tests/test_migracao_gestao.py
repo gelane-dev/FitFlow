@@ -113,7 +113,7 @@ def test_migracao_encadeia_em_a6b7c8d9e0f1_e_e_a_unica_head():
     config.set_main_option("script_location", str(BACKEND / "alembic"))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["c8d9e0f1a2b3"]
+    assert script.get_heads() == ["d9e0f1a2b3c4"]
     assert script.get_revision("b7c8d9e0f1a2").down_revision == "a6b7c8d9e0f1"
 
 
@@ -253,6 +253,13 @@ def test_models_e_migracao_tem_as_mesmas_colunas(engine):
     from app.models import Base
 
     _executar(engine, _carregar_migracao().upgrade)
+    # as colunas e a tabela de e-mail vêm da revisão d9e0f1a2b3c4
+    spec = importlib.util.spec_from_file_location(
+        "migracao_login", ARQUIVO.with_name("d9e0f1a2b3c4_email_verificado_e_login_google.py")
+    )
+    migracao_login = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migracao_login)
+    _executar(engine, migracao_login.upgrade)
     inspetor = inspect(engine)
 
     for nome, tabela in Base.metadata.tables.items():

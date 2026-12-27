@@ -14,20 +14,27 @@ SECRET_KEY = obter_obrigatoria("SECRET_KEY")
 
 gerenciador_hash = PasswordHash((BcryptHasher(),))
 
+TAMANHO_MAXIMO_SENHA = 72
+
 def criar_hash(senha: str) -> str:
 
     return gerenciador_hash.hash(senha)
 
 def verificar_senha(senha: str, senha_hash: str) -> bool:
-    
+
+    # o bcrypt não aceita mais que 72 bytes: senha maior nunca é a correta
+    if len(senha.encode()) > TAMANHO_MAXIMO_SENHA:
+        return False
+
     return gerenciador_hash.verify(senha, senha_hash)
 
 ALGORITHM="HS256"
     
-def criar_token(id_usuario: int):
+def criar_token(id_usuario: int, versao_sessao: int = 0):
    
     payload = {
         "sub": str(id_usuario),
+        "ver": versao_sessao,
         "exp": datetime.now(timezone.utc) + timedelta(minutes=JWT_EXPIRA_MINUTOS)
     }
 
@@ -48,6 +55,14 @@ def definir_cookie_sessao(response: Response, token: str) -> None:
         max_age=JWT_EXPIRA_MINUTOS * 60, path="/",
         httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE,
     )
+
+
+def abrir_sessao(response: Response, usuario: User) -> dict:
+    """Token novo na resposta (app) e no cookie (web)."""
+    token = criar_token(usuario.id, usuario.versao_sessao)
+    definir_cookie_sessao(response, token)
+
+    return {"access_token": token, "token_type": "bearer"}
 
 
 def apagar_cookie_sessao(response: Response) -> None:
@@ -88,6 +103,9 @@ def verificar_token(
 
     usuario = db.scalar(select(User).where(User.id == user_id))
     _exigir_conta_ativa(usuario)
+    # token emitido antes de troca de senha, de e-mail ou desativação (sem "ver" vale 0)
+    if usuario is not None and payload.get("ver", 0) != usuario.versao_sessao:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido ou expirado")
     # guarda o usuário para obter_usuario_atual não repetir a consulta na mesma requisição
     request.state.usuario_autenticado = usuario
 

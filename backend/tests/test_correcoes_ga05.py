@@ -250,7 +250,7 @@ def test_corrida_de_email_ao_criar_professor_vira_400(client, db, admin_headers,
     prof = {"email": "prof@gestao.com", "senha": "senha123", "nome": "Prof", "telefone": "1"}
     assert client.post("/admin/professores", json=prof, headers=admin_headers).status_code == 200
     # o professor já existe; sem a checagem prévia, só a constraint única segura a duplicata
-    monkeypatch.setattr(router_admin, "select", lambda *a, **k: select(User).where(User.id == -1))
+    monkeypatch.setattr(router_admin, "exigir_email_livre", lambda *a, **k: None)
     r = client.post("/admin/professores", json=prof, headers=admin_headers)
     assert r.status_code == 400 and r.json()["detail"] == "E-mail já cadastrado"
 

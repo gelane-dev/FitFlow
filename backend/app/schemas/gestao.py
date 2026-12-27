@@ -6,6 +6,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from ..core.tempo import DataHoraLocal
 from ..core.validacao import normalizar_cpf
+from .senha import SenhaNova
 
 Situacao = Literal["vigente", "vencendo", "vencida", "sem_matricula", "pendente", "desativado", "inadimplente"]
 
@@ -31,6 +32,7 @@ class AlunoGestaoItem(BaseModel):
     telefone: str
     foto: str | None = None
     ativo: bool
+    email_verificado: bool
     status_cadastro: str
     professor: ResumoNome | None = None
     plano_atual: ResumoNome | None = None
@@ -60,7 +62,7 @@ def _limpar(valor: str | None) -> str | None:
 
 class AlunoGestaoCriar(BaseModel):
     email: EmailStr
-    senha: str = Field(min_length=6)
+    senha: SenhaNova
     nome: str = Field(min_length=1, max_length=150)
     telefone: str = Field(min_length=1, max_length=20)
     data_nascimento: date

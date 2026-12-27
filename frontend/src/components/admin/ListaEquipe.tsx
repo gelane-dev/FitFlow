@@ -4,11 +4,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { BarraFiltros } from '@/components/ui/BarraFiltros';
-import { Botao } from '@/components/ui/Botao';
 import { Selo } from '@/components/ui/Selo';
 import { ColunaTabela, TabelaDados } from '@/components/ui/TabelaDados';
 import { cores, espacamento, tipografia } from '@/theme';
-import { ProfessorGestaoItem, RecepcionistaItem } from '@/types/gestao.types';
+import { PERMISSOES_RECEPCAO, ProfessorGestaoItem, RecepcionistaItem } from '@/types/gestao.types';
 import { filtrarPorCampos } from '@/utils/busca';
 
 type FiltroAtivo = 'ativos' | 'inativos';
@@ -43,7 +42,6 @@ interface PropsLista<T> {
   carregando: boolean;
   erro: string | null;
   aoTentarNovamente: () => void;
-  aoCriar: () => void;
 }
 
 function useFiltroEquipe<T extends { nome: string; email: string; ativo: boolean }>(itens: T[]) {
@@ -62,7 +60,7 @@ function useFiltroEquipe<T extends { nome: string; email: string; ativo: boolean
   return { filtrados, busca, setBusca, chip, setChip };
 }
 
-export function ListaProfessores({ itens, carregando, erro, aoTentarNovamente, aoCriar }: PropsLista<ProfessorGestaoItem>) {
+export function ListaProfessores({ itens, carregando, erro, aoTentarNovamente }: PropsLista<ProfessorGestaoItem>) {
   const { filtrados, setBusca, chip, setChip } = useFiltroEquipe(itens);
 
   const colunas: ColunaTabela<ProfessorGestaoItem>[] = [
@@ -76,9 +74,9 @@ export function ListaProfessores({ itens, carregando, erro, aoTentarNovamente, a
       render: (p) => <Pessoa nome={p.nome} email={p.email} foto={p.foto} />,
     },
     { chave: 'telefone', titulo: 'Telefone', peso: 1.5, render: (p) => p.telefone },
-    { chave: 'alunos', titulo: 'Alunos', alinhamento: 'direita', ordenavel: true, valorOrdenacao: (p) => p.total_alunos, render: (p) => `${p.total_alunos} alunos` },
-    { chave: 'fichas', titulo: 'Fichas', alinhamento: 'direita', ordenavel: true, valorOrdenacao: (p) => p.total_fichas, render: (p) => `${p.total_fichas} fichas` },
-    { chave: 'avaliacoes', titulo: 'Avaliações', alinhamento: 'direita', ordenavel: true, valorOrdenacao: (p) => p.total_avaliacoes, render: (p) => `${p.total_avaliacoes} avaliações` },
+    { chave: 'alunos', titulo: 'Alunos', alinhamento: 'direita', ordenavel: true, valorOrdenacao: (p) => p.total_alunos, render: (p) => String(p.total_alunos) },
+    { chave: 'fichas', titulo: 'Fichas', alinhamento: 'direita', ordenavel: true, valorOrdenacao: (p) => p.total_fichas, render: (p) => String(p.total_fichas) },
+    { chave: 'avaliacoes', titulo: 'Avaliações', alinhamento: 'direita', ordenavel: true, valorOrdenacao: (p) => p.total_avaliacoes, render: (p) => String(p.total_avaliacoes) },
     { chave: 'situacao', titulo: 'Situação', render: (p) => <SeloAtivo ativo={p.ativo} /> },
   ];
 
@@ -91,9 +89,6 @@ export function ListaProfessores({ itens, carregando, erro, aoTentarNovamente, a
         chipAtivo={chip}
         aoMudarChip={(v) => setChip(v as FiltroAtivo | null)}
       />
-      <Botao icone="add" larguraTotal={false} onPress={aoCriar} testID="botao-novo-professor">
-        Novo professor
-      </Botao>
       <TabelaDados
         colunas={colunas}
         dados={filtrados}
@@ -111,7 +106,7 @@ export function ListaProfessores({ itens, carregando, erro, aoTentarNovamente, a
   );
 }
 
-export function ListaRecepcionistas({ itens, carregando, erro, aoTentarNovamente, aoCriar }: PropsLista<RecepcionistaItem>) {
+export function ListaRecepcionistas({ itens, carregando, erro, aoTentarNovamente }: PropsLista<RecepcionistaItem>) {
   const { filtrados, setBusca, chip, setChip } = useFiltroEquipe(itens);
 
   const colunas: ColunaTabela<RecepcionistaItem>[] = [
@@ -125,7 +120,7 @@ export function ListaRecepcionistas({ itens, carregando, erro, aoTentarNovamente
       render: (r) => <Pessoa nome={r.nome} email={r.email} />,
     },
     { chave: 'telefone', titulo: 'Telefone', peso: 1.5, render: (r) => r.telefone },
-    { chave: 'permissoes', titulo: 'Permissões', alinhamento: 'direita', render: (r) => `${r.permissoes.length} de 11 liberadas` },
+    { chave: 'permissoes', titulo: 'Permissões', alinhamento: 'direita', render: (r) => `${r.permissoes.length} de ${PERMISSOES_RECEPCAO.length} liberadas` },
     { chave: 'situacao', titulo: 'Situação', render: (r) => <SeloAtivo ativo={r.ativo} /> },
   ];
 
@@ -138,9 +133,6 @@ export function ListaRecepcionistas({ itens, carregando, erro, aoTentarNovamente
         chipAtivo={chip}
         aoMudarChip={(v) => setChip(v as FiltroAtivo | null)}
       />
-      <Botao icone="add" larguraTotal={false} onPress={aoCriar} testID="botao-novo-recepcionista">
-        Novo recepcionista
-      </Botao>
       <TabelaDados
         colunas={colunas}
         dados={filtrados}

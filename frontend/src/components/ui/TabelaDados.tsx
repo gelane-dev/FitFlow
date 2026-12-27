@@ -19,6 +19,8 @@ export interface ColunaTabela<T> {
   render: (item: T) => ReactNode;
   /** Peso relativo da largura na tabela (padrão 1). */
   peso?: number;
+  /** Largura mínima (px) do conteúdo da coluna na tabela, para botões e selos não serem cortados. */
+  larguraMinima?: number;
   alinhamento?: 'esquerda' | 'centro' | 'direita';
   /** Habilita ordenar tocando no cabeçalho; exige `valorOrdenacao`. */
   ordenavel?: boolean;
@@ -35,6 +37,8 @@ export interface TabelaDadosProps<T> {
   colunas: ColunaTabela<T>[];
   dados: T[];
   chaveItem: (item: T) => string | number;
+  /** Conteúdo próprio do cartão do celular (substitui a lista rótulo/valor das colunas). */
+  renderCartao?: (item: T) => ReactNode;
   /** Linha/cartão clicável. */
   aoPressionar?: (item: T) => void;
   carregando?: boolean;
@@ -91,9 +95,14 @@ function Conteudo({ valor, estilo }: { valor: ReactNode; estilo: object }) {
  * Largura mínima da coluna para o título (caixa alta, 11 px, espaçamento 1,2) caber inteiro, com o ícone
  * de ordenação quando houver. Cabeçalho e células usam a mesma, então as colunas continuam alinhadas (QA-GA-04).
  */
-export function larguraMinimaColuna(coluna: { titulo: string; ordenavel?: boolean }): number {
-  return Math.ceil(coluna.titulo.length * 8.6) + (coluna.ordenavel ? 20 : 0) + 8;
+export function larguraMinimaColuna(coluna: { titulo: string; ordenavel?: boolean; larguraMinima?: number }): number {
+  const titulo = Math.ceil(coluna.titulo.length * 8.6) + (coluna.ordenavel ? 20 : 0) + 8;
+
+  return Math.max(titulo, coluna.larguraMinima ?? 0);
 }
+
+/** Espaço entre colunas: sem ele uma coluna à direita cola na seguinte. */
+const VAO_COLUNAS = 16;
 
 const ALINHAMENTO = {
   esquerda: 'flex-start',
@@ -111,6 +120,7 @@ export function TabelaDados<T>({
   dados,
   chaveItem,
   aoPressionar,
+  renderCartao,
   carregando = false,
   erro,
   aoTentarNovamente,
@@ -166,6 +176,10 @@ export function TabelaDados<T>({
               contemControles={contemControles}
               testID={`${testID ?? 'tabela'}-cartao-${chave}`}
             >
+              {renderCartao ? (
+                renderCartao(item)
+              ) : (
+                <>
               <Conteudo valor={principal.render(item)} estilo={estilos.tituloCartao} />
               {demais.map((coluna) => (
                 <View key={coluna.chave} style={estilos.campoCartao}>
@@ -180,6 +194,8 @@ export function TabelaDados<T>({
                   <Conteudo valor={coluna.render(item)} estilo={estilos.textoCelula} />
                 </View>
               ))}
+                </>
+              )}
             </Cartao>
           );
         })}
@@ -283,24 +299,26 @@ const estilos = StyleSheet.create({
   },
   cabecalho: {
     flexDirection: 'row',
+    columnGap: VAO_COLUNAS,
     backgroundColor: cores.superficieElevada,
     borderBottomWidth: 1,
     borderBottomColor: cores.borda,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   alvoCabecalho: { minHeight: 44, justifyContent: 'center' },
-  celulaCabecalho: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8 },
+  celulaCabecalho: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   textoCabecalho: { color: cores.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase' },
   textoCabecalhoAtivo: { color: cores.primaria },
   linha: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 56,
-    paddingHorizontal: 16,
+    columnGap: VAO_COLUNAS,
+    paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: cores.borda,
   },
   ultimaLinha: { borderBottomWidth: 0 },
-  celula: { paddingRight: 8, paddingVertical: 8 },
+  celula: { paddingVertical: 8 },
   textoCelula: { color: cores.texto, fontSize: 14 },
 });

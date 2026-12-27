@@ -1,4 +1,4 @@
-import { dataBrValida } from '@/utils/datas';
+import { dataBrParaIso, dataBrValida } from '@/utils/datas';
 import { lerNumero } from '@/utils/vigencia';
 
 /** Mensagens de erro por campo (chaves ausentes = campo válido). */
@@ -167,8 +167,30 @@ export function validarLogin(campos: { email: string; senha: string }): Erros<Ca
   return erros;
 }
 
-/** O backend (PUT /perfil/senha) não impõe tamanho mínimo; o cliente só exige a senha preenchida. */
-export const TAMANHO_MINIMO_SENHA = 1;
+/** Limites de senha NOVA (os mesmos da API). O login não os aplica: senhas antigas continuam valendo. */
+export const TAMANHO_MINIMO_SENHA = 8;
+export const BYTES_MAXIMOS_SENHA = 72;
+
+function bytesUtf8(texto: string): number {
+  return Array.from(texto).reduce((total, caractere) => {
+    const ponto = caractere.codePointAt(0) as number;
+
+    return total + (ponto < 0x80 ? 1 : ponto < 0x800 ? 2 : ponto < 0x10000 ? 3 : 4);
+  }, 0);
+}
+
+/** Mensagem de erro da senha nova, ou `undefined` quando ela serve. */
+export function erroSenhaNova(senha: string): string | undefined {
+  if (Array.from(senha).length < TAMANHO_MINIMO_SENHA) {
+    return `A senha precisa ter ao menos ${TAMANHO_MINIMO_SENHA} caracteres.`;
+  }
+
+  if (bytesUtf8(senha) > BYTES_MAXIMOS_SENHA) {
+    return 'A senha é longa demais. Use uma mais curta.';
+  }
+
+  return undefined;
+}
 
 export type CampoTrocaSenha = 'senhaAtual' | 'novaSenha' | 'confirmacao';
 
@@ -183,8 +205,10 @@ export function validarTrocaSenha(campos: {
     erros.senhaAtual = 'Informe a senha atual.';
   }
 
-  if (campos.novaSenha.length < TAMANHO_MINIMO_SENHA) {
-    erros.novaSenha = 'Informe a nova senha.';
+  const erroNova = erroSenhaNova(campos.novaSenha);
+
+  if (erroNova) {
+    erros.novaSenha = erroNova;
   }
 
   if (campos.confirmacao !== campos.novaSenha) {
@@ -192,4 +216,65 @@ export function validarTrocaSenha(campos: {
   }
 
   return erros;
+}
+
+export type CampoDadosPessoais = 'nome' | 'telefone' | 'dataNascimento';
+
+/** Dados do aluno (cadastro e conclusão do cadastro pelo Google). Nascimento em DD/MM/AAAA. */
+export function validarDadosPessoais(campos: {
+  nome: string;
+  telefone: string;
+  dataNascimento: string;
+}): Erros<CampoDadosPessoais> {
+  const erros: Erros<CampoDadosPessoais> = {};
+
+  if (!campos.nome.trim()) {
+    erros.nome = 'Informe seu nome.';
+  }
+
+  if (!campos.telefone.trim()) {
+    erros.telefone = 'Informe seu telefone.';
+  }
+
+  if (!dataBrParaIso(campos.dataNascimento)) {
+    erros.dataNascimento = 'Informe a data no formato DD/MM/AAAA.';
+  }
+
+  return erros;
+}
+
+export type CampoCadastro = CampoDadosPessoais | 'email' | 'senha' | 'confirmarSenha';
+
+export function validarCadastro(campos: {
+  nome: string;
+  email: string;
+  telefone: string;
+  dataNascimento: string;
+  senha: string;
+  confirmarSenha: string;
+}): Erros<CampoCadastro> {
+  const erros: Erros<CampoCadastro> = {
+    ...validarDadosPessoais(campos),
+    ...validarLogin(campos),
+  };
+  const erroSenha = campos.senha ? erroSenhaNova(campos.senha) : undefined;
+
+  if (erroSenha) {
+    erros.senha = erroSenha;
+  }
+
+  if (!campos.confirmarSenha) {
+    erros.confirmarSenha = 'Confirme sua senha.';
+  } else if (campos.confirmarSenha !== campos.senha) {
+    erros.confirmarSenha = 'As senhas não coincidem.';
+  }
+
+  return erros;
+}
+
+export const TAMANHO_CODIGO = 6;
+
+/** Mantém só os dígitos do código, para aceitar colagem com espaços ou texto em volta. */
+export function limparCodigo(texto: string): string {
+  return texto.replace(/\D/g, '').slice(0, TAMANHO_CODIGO);
 }

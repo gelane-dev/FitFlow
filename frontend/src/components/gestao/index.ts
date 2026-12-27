@@ -11,3 +11,6 @@ export * from './AcoesAlunoGestao';
 export * from './DialogosAlunoGestao';
 export * from './ListaAlunosGestao';
 export * from './ListaPagamentosGestao';
+export * from './AvisoEmailNaoConfirmado';
+export * from './DialogoCorrigirEmail';
+export * from './emailNaoConfirmado';

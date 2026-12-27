@@ -1,11 +1,6 @@
----
-tags: [fitflow, arquitetura]
-atualizado: 2026-11-10
----
-
 # Arquitetura
 
-Relacionados: [[Database]] · [[API]] · [[Decisions]]
+Relacionados: [Database](Database.md) · [API](API.md) · [Decisions](Decisions.md)
 
 ## Stack real
 
@@ -62,13 +57,13 @@ flowchart LR
 | `app/core/validacao.py` | `normalizar_cpf` (só dígitos, 11, com dígitos verificadores) |
 | `app/core/seguranca.py` | Hash de senha, JWT, cookie de sessão (`definir_cookie_sessao`, `apagar_cookie_sessao`), `obter_usuario_atual` (header `Bearer` **ou** cookie; conta `ativo=False` → 401 `Conta desativada`; escrita por cookie exige `X-FitFlow-Client`), `exigir_papeis(*tipos)`, `exigir_permissao(nome)` (admin passa; recepção precisa da permissão) e as dependências de perfil `verificar_professor` (retorna `Professor`), `verificar_aluno` (retorna `Aluno`), `verificar_admin`, `verificar_aluno_ou_professor` e `verificar_professor_ou_admin` |
 | `app/database.py` | Engine, `SessionLocal`, `get_db` |
-| `app/models/` | Um model por arquivo — ver [[Database]] |
+| `app/models/` | Um model por arquivo — ver [Database](Database.md) |
 | `app/schemas/` | Contratos de entrada/saída (`*Criar`, `*Atualizar`, `*Resposta`) |
-| `app/routers/` | Endpoints por domínio: `auth`, `usuarios`, `admin`, `exercicios`, `fichas`, `treino`, `historico`, `sessoes`, `evolucao`, `avaliacoes` e, da gestão da academia, `gestao_alunos`, `equipe`, `planos`, `matriculas`, `pagamentos`, `acessos`, `paineis`, `professor_web`, `auditoria`, `configuracao` — ver [[API]]. `routers/main.py` é só um alias de `app.main` |
+| `app/routers/` | Endpoints por domínio: `auth`, `usuarios`, `admin`, `exercicios`, `fichas`, `treino`, `historico`, `sessoes`, `evolucao`, `avaliacoes` e, da gestão da academia, `gestao_alunos`, `equipe`, `planos`, `matriculas`, `pagamentos`, `acessos`, `paineis`, `professor_web`, `auditoria`, `configuracao` — ver [API](API.md). `routers/main.py` é só um alias de `app.main` |
 | `app/services/` | Regras reutilizadas pelos routers (ver tabela abaixo) |
 | `app/scripts/criar_admin.py` | `python -m app.scripts.criar_admin --email X [--senha Y]` (ADR-017) |
-| `alembic/` | 19 migrações; head `c8d9e0f1a2b3` (índices únicos de ordem; [[Database]]) |
-| `tests/` | pytest: 570 testes (+1 pulado em SQLite) em 34 arquivos ([[Testing]]) |
+| `alembic/` | 20 migrações; head `d9e0f1a2b3c4` (e-mail verificado e login com Google; [Database](Database.md)) |
+| `tests/` | pytest: 657 testes (+1 pulado em SQLite) em 35 arquivos ([Testing](Testing.md)) |
 
 Serviços (`backend/app/services/`):
 
@@ -113,7 +108,7 @@ sequenceDiagram
 
 ### Por que não Clean Architecture completa
 
-O backend tem ~2 mil linhas e regras de negócio simples (posse do recurso, ordem única, exclusão lógica). Introduzir repositórios, casos de uso e entidades de domínio separadas triplicaria o código sem ganho real agora. A decisão foi manter **camadas simples** (router → model) e extrair para `services/` apenas o que se repete. Ver [[Decisions#ADR-003 Manter arquitetura em camadas simples]].
+O backend tem cerca de 7,5 mil linhas e regras de negócio simples (posse do recurso, ordem única, exclusão lógica). Introduzir repositórios, casos de uso e entidades de domínio separadas triplicaria o código sem ganho real agora. A decisão foi manter **camadas simples** (router → model) e extrair para `services/` apenas o que se repete. Ver [ADR-003 Manter arquitetura em camadas simples](Decisions.md#adr-003-manter-arquitetura-em-camadas-simples).
 
 Quando um domínio crescer (ex.: periodização, avaliação física com cálculos), ele ganha um módulo em `services/<dominio>.py` com as regras, e o router fica fino.
 
@@ -122,17 +117,17 @@ Quando um domínio crescer (ex.: periodização, avaliação física com cálcul
 | Pasta | Responsabilidade |
 |---|---|
 | `src/app/` | Telas e rotas (Expo Router, arquivo = rota) |
-| `src/components/` | Componentes visuais (`Card*`, `Formulario*`, `CamposVigencia`, `SeloVigente`, `CronometroDescanso`, `GraficoEvolucao`, `button`, `input`); `components/ui/` (design system, ver [[Design-System]]); `components/aluno/`, `components/professor/` (montador de fichas web), `components/admin/` e `components/gestao/` (matrícula, pagamento, entrada, formulário de aluno) |
+| `src/components/` | Componentes visuais (`Card*`, `Formulario*`, `CamposVigencia`, `SeloVigente`, `CronometroDescanso`, `GraficoEvolucao`, `button`, `input`); `components/ui/` (design system, ver [Design-System](Design-System.md)); `components/aluno/`, `components/professor/` (montador de fichas web), `components/admin/` e `components/gestao/` (matrícula, pagamento, entrada, formulário de aluno) |
 | `src/hooks/` | `useX` (leitura) e `useGerenciarX` (mutações): estado `carregando/erro` + chamada ao service |
 | `src/services/` | Uma função por endpoint, tipada: `api`, `auth`, `usuario`, `exercicio`, `ficha`, `treino`, `aluno`, `fichaAluno`, `sessao`, `evolucao`, `avaliacao` e, da gestão, `gestaoAlunos`, `equipe`, `planos`, `matriculas`, `pagamentos`, `acessos`, `paineis`, `configuracao`, `auditoria` |
 | `src/utils/` | Lógica pura testável: `alerta` (ADR-030), `cronometro`, `sessao`, `ordem`, `vigencia`, `datas`, `evolucao`, `avaliacoes`, `avaliacaoForm`, `lembretes`, `busca`, `erroApi`, `params`, `moeda`, `situacao`, `rotas` (`rotaInicialDoPerfil`), `montadorFicha`, `paginacao`, `horarios`... |
 | `src/types/` | Tipos de request/response |
 | `src/contexts/AuthContext.tsx` | Sessão: `usuario` (id, email, tipo, foto, ativo), `carregando`, `entrar`, `sair` (na web chama `POST /logout`), `recarregarUsuario`; `estaAutenticado` derivado de `usuario` |
 | `src/storage/secureStorage.ts` | Token JWT no SecureStore no mobile; **na web não guarda nada** (a sessão é o cookie `HttpOnly`, ADR-034) |
-| `jest.config.js` / `jest.setup.ts` / `eslint.config.js` | Testes (924 em 70 suítes) e lint |
+| `jest.config.js` / `jest.setup.ts` / `eslint.config.js` | Testes (962 em 76 suítes) e lint |
 | `src/**/__tests__/` | Testes de utils, services e hooks (`useCronometro`, `useSessaoExecucao`) |
 
-Rotas (guarda em `src/app/_layout.tsx` com `Stack.Protected`, ver [[Decisions#ADR-015 Sessão no app]]). Os grupos entre parênteses organizam as pastas e **não aparecem na URL** (ADR-031); cada perfil tem um `Stack` e, para as telas de aba, um subgrupo `(abas)` com `Tabs`:
+Rotas (guarda em `src/app/_layout.tsx` com `Stack.Protected`, ver [ADR-015 Sessão no app](Decisions.md#adr-015-sessão-no-app)). Os grupos entre parênteses organizam as pastas e **não aparecem na URL** (ADR-031); cada perfil tem um `Stack` e, para as telas de aba, um subgrupo `(abas)` com `Tabs`:
 
 ```
 (publico)/    sem sessão:  /  (login) · /cadastro (aluno nasce "pendente" e aguarda a recepção)
@@ -153,13 +148,13 @@ Rotas (guarda em `src/app/_layout.tsx` com `Stack.Protected`, ver [[Decisions#AD
 
 Pontos de atenção:
 - `rotaInicialDoPerfil` (`utils/rotas.ts`): `admin → /admin`, `recepcao → /recepcao`, `professor → /painel`, `aluno → /aluno`. O admin tem grupo próprio e **não entra mais em `(aluno)`**.
-- Em telas largas (web e tablet, `useLarguraTela().ehLargo`, ≥ 1024 px) a `BarraAbas` vira **sidebar** fixa; abaixo disso, a barra inferior. Tabelas (`TabelaDados`) viram cartões no celular. Detalhes em [[Design-System]].
+- Em telas largas (web e tablet, `useLarguraTela().ehLargo`, ≥ 1024 px) a `BarraAbas` vira **sidebar** fixa; abaixo disso, a barra inferior. Tabelas (`TabelaDados`) viram cartões no celular. Detalhes em [Design-System](Design-System.md).
 - A recepção usa `GET /perfil/recepcao` (`useRecepcaoPermissoes`) só para mostrar ou esconder ações; quem decide é o backend.
 - O professor monta fichas na web em `/fichas/montar` e `/fichas/[id]/montar` (rascunho, publicar, duplicar, versões; ADR-037).
 
 ### Fluxo de execução do treino (aluno)
 
-Tela `aluno/treino/[treinoId]` → hook `useSessaoExecucao` (sessão e séries) + `useCronometro` (descanso, estado na tela, fim calculado por timestamp em `utils/cronometro.ts`). Cada série concluída é gravada na hora ([[Decisions#ADR-021 Sessão de treino]]).
+Tela `aluno/treino/[treinoId]` → hook `useSessaoExecucao` (sessão e séries) + `useCronometro` (descanso, estado na tela, fim calculado por timestamp em `utils/cronometro.ts`). Cada série concluída é gravada na hora ([ADR-021 Sessão de treino](Decisions.md#adr-021-sessão-de-treino)).
 
 ```mermaid
 flowchart TD
@@ -205,7 +200,7 @@ Lacunas conhecidas: sem refresh token. Na web, o token não fica em `localStorag
 
 ## Papéis, permissões e auditoria (gestão da academia)
 
-Rotas em [[API]]. Decisões: ADR-033 a ADR-038 em [[Decisions]].
+Rotas em [API](API.md). Decisões: ADR-033 a ADR-038 em [Decisions](Decisions.md).
 
 **Papéis** (`users.tipo`): `admin`, `recepcao`, `professor`, `aluno`. Ninguém altera o próprio `tipo`; não existe rota que o mude. Conta desativada (`users.ativo=False`) perde o acesso na próxima requisição (401 `Conta desativada`).
 
@@ -241,7 +236,7 @@ Frontend: `EXPO_PUBLIC_API_URL` (base da API; sem valor padrão — crie `fronte
 backend/                   # FastAPI + Alembic + pytest
 frontend/                  # Expo (app/, components/, hooks/, services/, types/, utils/)
 e2e/                       # Playwright sobre o build web (ADR-026)
-docs/                      # documentação técnica (vault do Obsidian)
+docs/                      # documentação técnica
 README.md
 ```
 

@@ -10,7 +10,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://fitflow-api-h0zc.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://fitflow-api-h0zc.onrender.com",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "966323497739-m42c5o2a5mbrhr8uhgol355te6gjq4kh.apps.googleusercontent.com"
       },
       "channel": "production"
     }

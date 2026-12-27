@@ -5,6 +5,7 @@ from pydantic import BaseModel, EmailStr, Field
 from ..core.tempo import DataHoraLocal
 from .auditoria import AuditoriaItem
 from .gestao import ResumoNome
+from .senha import SenhaNova
 
 Permissao = Literal[
     "cadastrar_aluno", "editar_aluno", "aprovar_aluno", "matricular", "renovar_matricula",
@@ -71,7 +72,7 @@ class TransferirAlunos(BaseModel):
 
 class RecepcionistaCriar(BaseModel):
     email: EmailStr
-    senha: str = Field(min_length=6)
+    senha: SenhaNova
     nome: str = Field(min_length=1, max_length=150)
     telefone: str = Field(min_length=1, max_length=20)
     permissoes: list[Permissao] | None = None

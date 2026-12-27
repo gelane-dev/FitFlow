@@ -1,10 +1,41 @@
 # FitFlow
 
+[![CI](https://github.com/gelane-dev/FitFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gelane-dev/FitFlow/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/gelane-dev/FitFlow)](https://github.com/gelane-dev/FitFlow/releases/latest)
+
 Sistema de gestão de academia: aplicativo (Android, iOS e web) para treinos, alunos, matrículas, pagamentos e controle de entrada, com uma API REST.
 
 O projeto conecta um backend em **Python/FastAPI** a um aplicativo desenvolvido com **React Native e Expo**. O foco é construir fluxos reais de gerenciamento de treinos, com autenticação, permissões por perfil e persistência em banco de dados relacional.
 
-**Status:** em desenvolvimento ativo. Os fluxos de admin, recepção, professor e aluno estão implementados e testados por máquina (pytest, jest e E2E no navegador). O deploy gratuito (Render + Neon) e a geração do APK estão descritos em [`docs/Deploy.md`](docs/Deploy.md).
+## Em produção
+
+| Parte | Onde | Acesso |
+|---|---|---|
+| App Android | APK gerado no Expo EAS | [Baixar APK](https://github.com/gelane-dev/FitFlow/releases/latest/download/fitflow.apk) |
+| API | Render | [Documentação Swagger](https://fitflow-api-h0zc.onrender.com/docs) |
+| Banco de dados | PostgreSQL no Neon | acesso privado |
+
+> A hospedagem é gratuita: depois de um tempo sem uso, o primeiro acesso pode levar cerca de 1 minuto.
+
+O deploy da API e a atualização do app são automáticos a cada push na `main`. O passo a passo está em [`docs/Deploy.md`](docs/Deploy.md).
+
+## Telas
+
+**Aluno (celular)**
+
+| Login | Treino de hoje | Ficha de treinos | Evolução de carga |
+|---|---|---|---|
+| ![Tela de login](docs/imagens/login.png) | ![Início do aluno com o treino de hoje](docs/imagens/aluno-inicio.png) | ![Treinos da ficha por dia da semana](docs/imagens/aluno-treinos.png) | ![Gráfico de evolução de carga do supino](docs/imagens/aluno-evolucao.png) |
+
+**Administração e recepção (tela larga)**
+
+![Painel do administrador](docs/imagens/admin-painel.png)
+
+![Financeiro com recebido, a receber e em atraso](docs/imagens/admin-financeiro.png)
+
+![Controle de entrada com aluno bloqueado e os motivos](docs/imagens/recepcao-entrada.png)
+
+Capturas do mesmo aplicativo no navegador, com dados fictícios.
 
 ## Visão geral
 
@@ -16,6 +47,7 @@ O FitFlow está sendo desenvolvido como uma aplicação para apoiar a rotina de 
 - Cadastro de alunos e autenticação por e-mail e senha.
 - Emissão e validação de tokens JWT.
 - Hash e verificação de senhas.
+- Confirmação de e-mail por código de 6 dígitos e login com Google para alunos.
 - Perfis de aluno, professor e administrador, com verificações de acesso nas rotas protegidas.
 - Consulta e atualização de informações de perfil.
 - Criação de professores por rota administrativa protegida.
@@ -252,8 +284,8 @@ Frontend (dentro de `frontend/`):
 
 ```bash
 npm run typecheck
-npm run lint       # 0 erros; 31 avisos conhecidos
-npm test           # 924 testes (jest-expo); `npm run test:ci` no CI
+npm run lint       # 0 erros; 33 avisos conhecidos
+npm test           # 962 testes (jest-expo); `npm run test:ci` no CI
 ```
 
 E2E no navegador (Playwright sobre o build web; usa `backend/venv` e `frontend/node_modules`, então faça as etapas 2 e 5 antes):
@@ -275,7 +307,7 @@ API no Render e PostgreSQL no Neon (planos gratuitos, `render.yaml` na raiz) e A
 
 O backend utiliza JWT para autenticação, hash de senhas e dependências de autorização para restringir operações conforme o perfil. Algumas operações de gerenciamento são exclusivas de professores ou administradores, enquanto o registro do histórico é restrito ao aluno autenticado.
 
-Antes de disponibilizar a aplicação publicamente, é importante revisar configurações de CORS, gestão de segredos, permissões e armazenamento de tokens para o ambiente de produção.
+Em produção, a API roda em HTTPS e os segredos ficam nas variáveis de ambiente do Render, fora do repositório. No celular, o token fica no SecureStore; na web, em cookie `HttpOnly` com proteção CSRF.
 
 ## Próximos passos
 

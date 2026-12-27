@@ -5,8 +5,9 @@ import { ActivityIndicator, StyleProp, StyleSheet, Text, ViewStyle } from 'react
 import { cores, raios } from '@/theme';
 
 import { Pressionavel } from './Pressionavel';
+import { useLarguraTela } from './useLarguraTela';
 
-export type VarianteBotao = 'primario' | 'secundario' | 'fantasma' | 'perigo';
+export type VarianteBotao = 'primario' | 'secundario' | 'fantasma' | 'perigo' | 'discreto';
 export type TamanhoBotao = 'grande' | 'medio' | 'pequeno';
 
 export interface BotaoProps {
@@ -34,6 +35,8 @@ export function estiloVariante(variante: VarianteBotao) {
       return { fundo: cores.superficieElevada, texto: cores.texto, borda: cores.bordaForte };
     case 'fantasma':
       return { fundo: 'transparent', texto: cores.primaria, borda: 'transparent' };
+    case 'discreto':
+      return { fundo: 'transparent', texto: cores.textoSecundario, borda: 'transparent' };
     case 'perigo':
       return { fundo: 'transparent', texto: cores.perigo, borda: cores.perigo };
     default:
@@ -41,7 +44,7 @@ export function estiloVariante(variante: VarianteBotao) {
   }
 }
 
-/** Botão do app. Variantes: primario (amarelo), secundario, fantasma e perigo (vermelho). */
+/** Botão do app. Variantes: primario (amarelo), secundario, fantasma, perigo (vermelho) e discreto (ação rara numa linha de tabela). */
 export function Botao({
   children,
   onPress,
@@ -58,6 +61,9 @@ export function Botao({
 }: BotaoProps) {
   const cor = estiloVariante(variante);
   const inativo = disabled || carregando;
+  const { ehMedio } = useLarguraTela();
+  // No celular todo alvo de toque tem ao menos 44 px.
+  const altura = ehMedio ? ALTURAS[tamanho] : Math.max(ALTURAS[tamanho], 44);
 
   return (
     <Pressionavel
@@ -71,7 +77,7 @@ export function Botao({
       style={[
         estilos.base,
         {
-          height: ALTURAS[tamanho],
+          height: altura,
           backgroundColor: cor.fundo,
           borderColor: cor.borda,
           alignSelf: larguraTotal ? 'stretch' : 'flex-start',

@@ -2,6 +2,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { TrocaEmail } from '@/components/auth/TrocaEmail';
+import { TrocaSenha } from '@/components/auth/TrocaSenha';
 import { Avatar } from '@/components/ui/Avatar';
 import { Botao } from '@/components/ui/Botao';
 import { CabecalhoGrande } from '@/components/ui/CabecalhoGrande';
@@ -230,6 +232,9 @@ export function PerfilConteudo() {
           </Botao>
         </>
       )}
+
+      <TrocaEmail />
+      <TrocaSenha />
 
       <View style={estilos.sair}>
         <Botao variante="perigo" icone="log-out-outline" onPress={confirmarSaida} testID="botao-sair">

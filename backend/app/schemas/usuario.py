@@ -1,11 +1,13 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from datetime import date
 
+from .senha import SenhaNova
+
 class UsuarioBase(BaseModel):
     email: EmailStr
 
 class UsuarioCriar(UsuarioBase):
-    senha: str
+    senha: SenhaNova
     nome: str
     telefone: str
     data_nascimento: date
@@ -15,6 +17,8 @@ class UsuarioResposta(UsuarioBase):
     tipo: str
     foto: str | None = None
     ativo: bool = True
+    email_verificado: bool
+    google_vinculado: bool
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -47,9 +51,12 @@ class ProfessorResposta(BaseModel):
 class EmailAtualizar(BaseModel):
     email: EmailStr
 
+class TrocaEmail(EmailAtualizar):
+    senha_atual: str
+
 class SenhaAtualizar(BaseModel):
     senha_atual: str
-    nova_senha: str
+    nova_senha: SenhaNova
 
 
 class RecepcionistaPerfilAtualizar(BaseModel):
@@ -64,3 +71,23 @@ class RecepcionistaPerfilResposta(BaseModel):
     permissoes: list[str] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class CredenciaisEmail(BaseModel):
+    email: EmailStr
+    senha: str
+
+
+class VerificarEmail(CredenciaisEmail):
+    codigo: str = Field(max_length=20)
+
+
+class CodigoConfirmar(BaseModel):
+    codigo: str = Field(max_length=20)
+
+
+class LoginGoogle(BaseModel):
+    id_token: str = Field(max_length=8192)
+    telefone: str | None = Field(default=None, max_length=20)
+    data_nascimento: date | None = None
+    nome: str | None = Field(default=None, max_length=150)
